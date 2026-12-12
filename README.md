@@ -16,6 +16,12 @@ respostas. Regras e estrutura de dados: `universo-odisse/dados/DECISOES.md › F
 | `/previa/#<token>` | Prévia do rascunho, aberta pelo “Ver prévia” do editor. Link de 1 h; Enviar só confere e mostra o fim, sem gravar. |
 | `?origem=…` | Registrada na resposta (ex.: `f.odisse.com.br/candidatura/?origem=contato`). `utm_source` também vale. |
 
+## Respostas incompletas
+
+Se o formulário tiver "Registrar respostas incompletas" ligado (Universo › Configurações), a página cria o rascunho na
+primeira resposta (com o Turnstile, em silêncio) e salva o que a pessoa preenche 2,5 s depois de cada mudança e ao sair
+da página. O envio usa o mesmo rascunho. O aviso está na política de privacidade do odisse.com.br.
+
 ## Peças
 
 - `assets/formulario.js` e `assets/formulario.css`: a página. Os formatos (CPF, CNPJ, CEP, telefone, número, moeda, data,
