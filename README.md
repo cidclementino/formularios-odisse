@@ -22,6 +22,12 @@ Se o formulário tiver "Registrar respostas incompletas" ligado (Universo › Co
 primeira resposta (com o Turnstile, em silêncio) e salva o que a pessoa preenche 2,5 s depois de cada mudança e ao sair
 da página. O envio usa o mesmo rascunho. O aviso está na política de privacidade do odisse.com.br.
 
+## Medição
+
+Com GA4 e/ou a conversão do Google Ads preenchidos no Universo (Configurações › Medição), a página pública carrega o
+gtag e manda `formulario_iniciado`, `formulario_etapa` (`step_id` = a pergunta, na primeira vez que a pessoa mexe nela),
+`formulario_enviado` e a conversão no envio. A prévia e o link do cliente não medem.
+
 ## Peças
 
 - `assets/formulario.js` e `assets/formulario.css`: a página. Os formatos (CPF, CNPJ, CEP, telefone, número, moeda, data,

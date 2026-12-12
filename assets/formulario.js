@@ -457,6 +457,46 @@ async function tokenTurnstile({ quieto = false } = {}) {
 }
 const reiniciarTurnstile = () => { turnstileToken = null; try { window.turnstile?.reset(turnstileId); } catch { /* nada */ } };
 
+// ---------------------------------------------------------------- medição (GA4 e Google Ads)
+// Só no formulário público e só quando o Universo diz os IDs (Configurações › Medição). Os mesmos eventos que o
+// Fillout mandava, para os relatórios do GA4 continuarem: formulario_iniciado, formulario_etapa (step_id = a
+// pergunta, na primeira vez que a pessoa mexe nela) e, no envio, formulario_enviado + a conversão do Google Ads.
+function medir(form, campos) {
+  const m = form.medicao;
+  if (!m || (!m.ga4 && !m.ads)) return { enviado: () => {} };
+  window.dataLayer = window.dataLayer || [];
+  const gtag = function () { window.dataLayer.push(arguments); };
+  window.gtag = window.gtag || gtag;
+  const conta = m.ads ? m.ads.split('/')[0] : null;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(m.ga4 || conta)}`;
+  document.head.append(s);
+  gtag('js', new Date());
+  // quem chega da landing page traz o _gl no link: assim o clique do anúncio (gclid) continua valendo aqui
+  gtag('set', 'linker', { domains: ['servicos.odisse.com.br', 'odisse.com.br', 'f.odisse.com.br'], accept_incoming: true });
+  if (m.ga4) gtag('config', m.ga4);
+  if (conta) gtag('config', conta);
+  const nomeForm = form.slug;
+  gtag('event', 'formulario_iniciado', { form_name: nomeForm });
+  const ordem = new Map(form.campos.filter((c) => !SO_EXIBICAO.includes(c.tipo)).map((c, i) => [c.id, i + 1]));
+  const vistas = new Set();
+  const etapa = (ev) => {
+    const b = ev.target.closest?.('[data-campo]');
+    const id = b?.dataset.campo;
+    if (!id || vistas.has(id) || !ordem.has(id)) return;
+    vistas.add(id);
+    gtag('event', 'formulario_etapa', { form_name: nomeForm, step_id: id, etapa: ordem.get(id) });
+  };
+  for (const tipo of ['focusin', 'pointerdown', 'change']) campos.no.addEventListener(tipo, etapa);
+  return {
+    enviado: (r) => {
+      gtag('event', 'formulario_enviado', { form_name: nomeForm });
+      if (m.ads) gtag('event', 'conversion', { send_to: m.ads, transaction_id: r?.id || undefined });
+    },
+  };
+}
+
 // ---------------------------------------------------------------- formulário público
 
 async function publico() {
@@ -528,6 +568,7 @@ async function publico() {
     },
   };
   const campos = montarCampos(form.campos, {}, ctx);
+  const medicao = medir(form, campos);
   const erroGeral = el('div', { class: 'fo-erro-geral', role: 'alert', hidden: true });
   const caixaTs = el('div', { class: 'fo-turnstile' });
   const enviar = el('button', { type: 'submit', class: 'fo-botao' }, 'Enviar');
@@ -550,6 +591,7 @@ async function publico() {
         const t = await tokenTurnstile();
         r = await chamar(`/f/${encodeURIComponent(slug)}/respostas`, { metodo: 'POST', corpo: { dados, origem, turnstile: t } });
       }
+      medicao.enviado(r);
       aviso('Resposta enviada', r.texto_final || 'Recebemos sua resposta. Obrigado.', form);
       window.scrollTo({ top: 0 });
     } catch (e) {
