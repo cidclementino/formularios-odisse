@@ -265,28 +265,43 @@ function montarCampos(campos, iniciais = {}, ctx) {
       queueMicrotask(desenhar);
     } else if (t === 'tabela' || t === 'pessoas') {
       // uma linha por item; cada coluna com o seu tipo (e a sua máscara)
+      // linhas prontas (só tabela): o estúdio escreve a primeira coluna; a pessoa preenche o resto e, se o formulário
+      // deixar, acrescenta outras linhas
       const cols = c.colunas || [];
+      const k0 = cols[0];
+      const prontas = t === 'tabela' && Array.isArray(c.linhas) ? c.linhas : [];
+      const podeMais = !prontas.length || !!c.acrescentar;
       const corpo = el('div', { class: 'fo-tabela__corpo' });
       const linhas = [];
-      const novaLinha = (valores = {}) => {
+      const novaLinha = (valores = {}, pronta = null) => {
         const celulas = cols.map((k, j) => {
-          const s = campoSimples(k, valores[k.id], { id: `${id}-${linhas.length}-${j}`, aoMudar: () => ctx.mudou(), rotuloAria: k.rotulo });
+          if (pronta !== null && j === 0) {
+            return { k, s: { ler: () => pronta }, no: el('div', { class: 'fo-celula fo-celula--fixa' }, el('span', { class: 'fo-celula__rot', 'aria-hidden': 'true' }, k.rotulo), el('span', { class: 'fo-celula__fixo' }, pronta)) };
+          }
+          const s = campoSimples(k, valores[k.id], { id: `${id}-${linhas.length}-${j}`, aoMudar: () => ctx.mudou(), rotuloAria: pronta !== null ? `${pronta}: ${k.rotulo}` : k.rotulo });
           return { k, s, no: el('div', { class: 'fo-celula' }, el('span', { class: 'fo-celula__rot', 'aria-hidden': 'true' }, k.rotulo), s.no) };
         });
-        const linha = { celulas };
-        const tirar = el('button', { type: 'button', class: 'fo-tirar', 'aria-label': 'Tirar esta linha', onclick: () => {
-          linhas.splice(linhas.indexOf(linha), 1); linha.no.remove(); botaoMais.hidden = false; ctx.mudou();
+        const linha = { celulas, pronta };
+        const tirar = pronta !== null ? el('span', { 'aria-hidden': 'true' }) : el('button', { type: 'button', class: 'fo-tirar', 'aria-label': 'Tirar esta linha', onclick: () => {
+          linhas.splice(linhas.indexOf(linha), 1); linha.no.remove(); botaoMais.hidden = !podeMais; ctx.mudou();
         } }, '×');
-        linha.no = el('div', { class: 'fo-tabela__linha', style: `--colunas:${cols.length}` }, ...celulas.map((x) => x.no), tirar);
+        linha.no = el('div', { class: `fo-tabela__linha${pronta !== null ? ' is-pronta' : ''}`, style: `--colunas:${cols.length}` }, ...celulas.map((x) => x.no), tirar);
         linhas.push(linha);
         corpo.append(linha.no);
-        botaoMais.hidden = linhas.length >= (c.max || 20);
+        botaoMais.hidden = !podeMais || linhas.length >= (c.max || 20);
         return linha;
       };
-      const botaoMais = el('button', { type: 'button', class: 'fo-botao fo-botao-leve', onclick: () => { novaLinha().celulas[0]?.s.inp?.focus(); } }, t === 'pessoas' ? 'Adicionar pessoa' : 'Adicionar linha');
-      const cab = el('div', { class: 'fo-tabela__cab', style: `--colunas:${cols.length}`, 'aria-hidden': 'true' }, ...cols.map((k) => el('span', {}, k.rotulo, k.obrig ? ' *' : '')), el('span'));
-      (Array.isArray(ini) && ini.length ? ini : [{}]).forEach((v) => novaLinha(v));
-      leitores[c.id] = () => linhas.map((l) => Object.fromEntries(l.celulas.map(({ k, s }) => [k.id, s.ler()]))).filter((l) => Object.values(l).some((x) => x));
+      const botaoMais = el('button', { type: 'button', class: 'fo-botao fo-botao-leve', onclick: () => { const l = novaLinha(); l.celulas.find((x) => x.s.inp)?.s.inp.focus(); } }, t === 'pessoas' ? 'Adicionar pessoa' : 'Adicionar linha');
+      const cab = el('div', { class: 'fo-tabela__cab', style: `--colunas:${cols.length}`, 'aria-hidden': 'true' }, ...cols.map((k, j) => el('span', {}, k.rotulo, k.obrig && !(j === 0 && prontas.length && !podeMais) ? ' *' : '')), el('span'));
+      const salvas = Array.isArray(ini) ? ini : [];
+      if (prontas.length) {
+        // o que já estava salvo volta para a linha pronta do mesmo nome; o resto vira linha acrescentada
+        prontas.forEach((p) => novaLinha(salvas.find((v) => v && String(v[k0.id] ?? '').trim() === p) || {}, p));
+        if (podeMais) salvas.filter((v) => v && !prontas.includes(String(v[k0.id] ?? '').trim())).forEach((v) => novaLinha(v));
+      } else (salvas.length ? salvas : [{}]).forEach((v) => novaLinha(v));
+      // a linha pronta vai com o nome (o servidor a acha por ele), mas só se algo foi preenchido nela
+      leitores[c.id] = () => linhas.map((l) => Object.fromEntries(l.celulas.map(({ k, s }) => [k.id, s.ler()])))
+        .filter((l, i) => Object.entries(l).some(([kid, x]) => x && !(linhas[i].pronta !== null && kid === k0.id)));
       bloco = el('div', { class: 'fo-campo fo-tabela' }, el('span', { class: 'fo-rotulo' }, c.rotulo, obrigMarca(c)), ajuda, cab, corpo, botaoMais, erro);
     } else if (t === 'assinatura') {
       // assina com o dedo ou o mouse; o desenho sobe como PNG na hora de enviar
@@ -363,11 +378,21 @@ function montarCampos(campos, iniciais = {}, ctx) {
       else if (LEITOR[c.tipo]) { try { LEITOR[c.tipo](x, c); } catch (e) { msg = e.message.replace(/^./, (y) => y.toUpperCase()) + '.'; } }
       else if (c.tipo === 'assinatura' && !(x.nome && x.arquivo)) msg = x.arquivo ? 'Escreva o nome de quem assina.' : 'Assine no quadro.';
       else if (c.tipo === 'tabela' || c.tipo === 'pessoas') {
+        // mesma regra do servidor: linha pronta em branco só falta se a pergunta for obrigatória
+        const prontas = c.tipo === 'tabela' && Array.isArray(c.linhas) ? c.linhas : [];
+        const k0 = c.colunas[0];
+        // pergunta obrigatória com coluna obrigatória: toda linha pronta precisa vir (o leitor só manda as preenchidas)
+        const obrigs = c.colunas.filter((k) => k !== k0 && k.obrig);
+        const faltaPronta = c.obrig && obrigs.length ? prontas.find((p) => !x.some((l) => String(l[k0.id] ?? '').trim() === p)) : null;
+        if (faltaPronta) msg = `${faltaPronta}: falta ${obrigs[0].rotulo}.`;
         x.forEach((linha, i) => {
-          for (const k of c.colunas) {
+          const pronta = prontas.length && prontas.includes(String(linha[k0.id] ?? '').trim()) ? linha[k0.id] : null;
+          const resto = c.colunas.filter((k) => !(pronta !== null && k === k0));
+          const onde = pronta !== null ? pronta : `Linha ${i + 1}`;
+          for (const k of resto) {
             if (msg) break;
-            if (!linha[k.id]) { if (k.obrig) msg = `Linha ${i + 1}: falta ${k.rotulo}.`; continue; }
-            if (LEITOR[k.tipo]) { try { LEITOR[k.tipo](linha[k.id], k); } catch (e) { msg = `Linha ${i + 1}, ${k.rotulo}: ${e.message}.`; } }
+            if (!linha[k.id]) { if (k.obrig) msg = `${onde}: falta ${k.rotulo}.`; continue; }
+            if (LEITOR[k.tipo]) { try { LEITOR[k.tipo](linha[k.id], k); } catch (e) { msg = `${onde}, ${k.rotulo}: ${e.message}.`; } }
           }
         });
       }
