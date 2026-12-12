@@ -107,6 +107,8 @@ textarea:focus { box-shadow: 0 0 0 1px var(--tinta); }
 .fo-celula__rot { display: none; }
 .fo-tabela__linha .fo-tirar { padding-bottom: 10px; }
 .fo-tabela .fo-botao-leve { margin-top: 4px; }
+/* linha pronta: o nome escrito pelo estúdio, como texto, na mesma linha de base dos campos */
+.fo-celula__fixo { display: block; padding: 8px 0 9px; border-bottom: 1px solid transparent; }
 
 /* assinatura: quadro com a linha de base, como num papel */
 .fo-assinatura__quadro { position: relative; border: 1px solid var(--linha); border-radius: 4px; touch-action: none; }
@@ -156,6 +158,9 @@ textarea:focus { box-shadow: 0 0 0 1px var(--tinta); }
   .fo-tabela__linha .fo-celula { grid-column: 1; }
   .fo-tabela__linha .fo-tirar { grid-column: 2; grid-row: 1; align-self: start; }
   .fo-celula__rot { display: block; font-size: 13px; color: var(--suave); margin-top: 6px; }
+  /* linha pronta no celular: o nome vira o título da linha */
+  .fo-celula--fixa .fo-celula__rot { display: none; }
+  .fo-celula--fixa .fo-celula__fixo { font-weight: 700; padding: 4px 0 0; }
   .fo-topo, .fo-corpo, .fo-base { padding-left: 22px; padding-right: 22px; }
   .fo-corpo { padding-top: 48px; }
   .fo-secao::before { left: -16px; width: 10px; }
