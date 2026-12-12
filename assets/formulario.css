@@ -35,7 +35,8 @@ body[data-fundo="azul"] {
 
 #formulario { min-height: 100vh; display: flex; flex-direction: column; }
 .fo-topo, .fo-corpo, .fo-base { width: 100%; max-width: 640px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
-.fo-topo { padding-top: 30px; }
+.fo-topo { padding-top: 30px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.fo-nota { font-size: 13px; color: var(--suave); }
 .fo-logo { display: inline-block; color: var(--tinta); line-height: 0; }
 .fo-logo svg { height: 20px; width: auto; }
 .fo-corpo { flex: 1; padding-top: 72px; padding-bottom: 72px; }
