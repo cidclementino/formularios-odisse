@@ -90,6 +90,31 @@ textarea:focus { box-shadow: 0 0 0 1px var(--tinta); }
 .fo-termo { font-size: 14px; color: var(--suave); line-height: 1.55; }
 .fo-termo p:last-child { margin: 0; }
 
+/* número com unidade e moeda: o R$ antes, a unidade depois, na mesma linha */
+.fo-unidade { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--linha); }
+.fo-unidade:focus-within { border-color: var(--tinta); box-shadow: 0 1px 0 0 var(--tinta); }
+.fo-unidade input { border: 0 !important; box-shadow: none !important; flex: 1; min-width: 0; }
+.fo-unidade span { color: var(--suave); font-size: 15px; white-space: nowrap; }
+
+/* dado que o estúdio já sabe (projeto, cliente, data): só leitura */
+.fo-automatico .fo-valor { margin: 0; padding: 8px 0 9px; border-bottom: 1px solid var(--linha); }
+
+/* tabela e pessoas: uma linha por item, colunas do mesmo tamanho; no celular, cada célula com o nome da coluna */
+.fo-tabela__cab, .fo-tabela__linha { display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)) 28px; gap: 0 16px; align-items: end; }
+.fo-tabela__cab span { font-size: 13px; color: var(--suave); padding-bottom: 2px; }
+.fo-tabela__corpo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.fo-celula__rot { display: none; }
+.fo-tabela__linha .fo-tirar { padding-bottom: 10px; }
+.fo-tabela .fo-botao-leve { margin-top: 4px; }
+
+/* assinatura: quadro com a linha de base, como num papel */
+.fo-assinatura__quadro { position: relative; border: 1px solid var(--linha); border-radius: 4px; touch-action: none; }
+.fo-assinatura__tela { display: block; width: 100%; height: auto; aspect-ratio: 10 / 3; cursor: crosshair; touch-action: none; }
+.fo-assinatura__linha { position: absolute; left: 6%; right: 6%; bottom: 24%; border-top: 1px solid var(--linha); pointer-events: none; }
+.fo-assinatura__pe { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.fo-assinatura__pe .fo-botao-leve { margin-left: auto; }
+.fo-turnstile__msg { font-size: 14px; color: var(--suave); margin: 0 0 10px; }
+
 /* arquivos */
 .fo-arquivo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .fo-arquivos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -125,6 +150,11 @@ textarea:focus { box-shadow: 0 0 0 1px var(--tinta); }
 [hidden] { display: none !important; }
 
 @media (max-width: 560px) {
+  .fo-tabela__cab { display: none; }
+  .fo-tabela__linha { grid-template-columns: minmax(0, 1fr) 28px; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+  .fo-tabela__linha .fo-celula { grid-column: 1; }
+  .fo-tabela__linha .fo-tirar { grid-column: 2; grid-row: 1; align-self: start; }
+  .fo-celula__rot { display: block; font-size: 13px; color: var(--suave); margin-top: 6px; }
   .fo-topo, .fo-corpo, .fo-base { padding-left: 22px; padding-right: 22px; }
   .fo-corpo { padding-top: 48px; }
   .fo-secao::before { left: -16px; width: 10px; }

@@ -17,7 +17,9 @@ respostas. Regras e estrutura de dados: `universo-odisse/dados/DECISOES.md › F
 
 ## Peças
 
-- `assets/formulario.js` e `assets/formulario.css`: a página (cores e fonte da Marca, `marca.odisse.com.br/v1/marca.css`;
+- `assets/formulario.js` e `assets/formulario.css`: a página. Os formatos (CPF, CNPJ, CEP, telefone, número, moeda, data,
+  nome próprio) vêm de `universo.odisse.com.br/worker/dados/formatos.js`, o mesmo código que o servidor usa para conferir.
+- A página (cores e fonte da Marca, `marca.odisse.com.br/v1/marca.css`;
   logo do núcleo do formulário).
 - `worker/`: Worker `formularios-odisse`. Confere o Turnstile nas respostas novas e repassa ao hub pelo ponto de
   entrada `Formularios` (service binding). Publicado pelo workflow "Publicar API" a cada mudança em `worker/`.

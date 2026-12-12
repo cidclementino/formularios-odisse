@@ -6,6 +6,8 @@
 //   /r/#<token>     link privado do cliente (o token fica depois do #: não vai a servidor nenhum)
 // O formulário vem da API (Worker formularios-odisse); nada do conteúdo mora neste repositório.
 
+import * as FMT from 'https://universo.odisse.com.br/worker/dados/formatos.js';
+
 const API = ['localhost', '127.0.0.1'].includes(location.hostname)
   ? (new URLSearchParams(location.search).get('api') || 'http://localhost:8787')
   : 'https://formularios-odisse.reservaprojectbasework.workers.dev';
@@ -119,43 +121,90 @@ function condicaoBate(c, valores) {
   return quer.some((v) => tem.includes(String(v)));
 }
 
-// Monta o formulário. Devolve { no, valores(), mostrarErros(lista), arquivos }.
+// Monta o formulário. Devolve { no, valores(), conferir(), prepararEnvio(), mostrarErros(lista), aplicarCondicoes() }.
+// Os formatos (CPF, CNPJ, CEP, telefone, número, moeda, data, nome próprio) vêm de formatos.js, o mesmo código do servidor.
+const MASCARADOS = { cpf: 'cpf', cnpj: 'cnpj', cep: 'cep', telefone: 'telefone', moeda: 'moeda' };
+const LEITOR = {
+  texto: (v, c) => FMT.lerTexto(v, c.formato), nome: (v) => FMT.lerTexto(v, 'nome'), email: FMT.lerEmail, telefone: FMT.lerTelefone,
+  cpf: FMT.lerCpf, cnpj: FMT.lerCnpj, cep: FMT.lerCep, data: FMT.lerData,
+  numero: (v, c) => FMT.lerNumero(v, { casas: c.casas ?? null, min: c.min, max: c.max_valor }), moeda: (v, c) => FMT.lerMoeda(v, { min: c.min, max: c.max_valor }),
+};
+const PREVIA_CAMPO = { email: 'nome@exemplo.com', telefone: '(83) 99999-0000', cpf: '000.000.000-00', cnpj: '00.000.000/0000-00', cep: '00000-000', moeda: '0,00' };
+
+// um campo de uma linha, com máscara e conferência ao sair (também usado nas células das tabelas)
+function campoSimples(c, ini, { id, aoMudar, erro, rotuloAria }) {
+  const t = c.tipo;
+  if (t === 'data') {
+    const inp = el('input', { id, type: 'date', value: ini ?? '', 'aria-label': rotuloAria || null, oninput: aoMudar });
+    return { no: inp, ler: () => inp.value };
+  }
+  const inp = el('input', {
+    id, type: t === 'email' ? 'email' : t === 'telefone' ? 'tel' : 'text', 'aria-label': rotuloAria || null,
+    inputmode: ['cpf', 'cep', 'moeda'].includes(t) ? 'numeric' : t === 'numero' ? 'decimal' : t === 'telefone' ? 'tel' : null,
+    autocomplete: t === 'email' ? 'email' : t === 'telefone' ? 'tel' : t === 'nome' || c.formato === 'nome' ? 'name' : t === 'cep' ? 'postal-code' : 'off',
+    maxlength: t === 'texto' ? c.max || 300 : null,
+    placeholder: PREVIA_CAMPO[t] || (t === 'assinatura' ? 'Nome completo' : null),
+    oninput: () => { if (MASCARADOS[t]) inp.value = FMT.mascara(MASCARADOS[t], inp.value); aoMudar(); },
+  });
+  if (ini !== undefined && ini !== null && ini !== '') {
+    inp.value = t === 'telefone' ? FMT.formatarTelefone(ini) : t === 'moeda' ? FMT.formatarNumero(ini, 2) : t === 'numero' ? FMT.formatarNumero(ini, c.casas ?? null) : String(ini);
+  }
+  // ao sair do campo: mostra o valor como vai ser guardado, ou diz o que está errado
+  inp.addEventListener('blur', () => {
+    if (!inp.value.trim() || !LEITOR[t]) return;
+    try {
+      const v = LEITOR[t](inp.value, c);
+      if (t === 'numero') inp.value = FMT.formatarNumero(v, c.casas ?? null);
+      else if (t === 'moeda') inp.value = FMT.formatarNumero(v, 2);
+      else if (t === 'telefone') inp.value = FMT.formatarTelefone(v);
+      else inp.value = v;
+      if (erro) erro.textContent = '';
+    } catch (e) { if (erro) erro.textContent = e.message.replace(/^./, (x) => x.toUpperCase()) + '.'; }
+  });
+  const ler = () => inp.value.trim();
+  if (t === 'moeda' || (t === 'numero' && c.unidade)) {
+    const caixa = el('div', { class: 'fo-unidade' }, t === 'moeda' ? el('span', {}, 'R$') : null, inp, t === 'numero' ? el('span', {}, c.unidade) : null);
+    return { no: caixa, ler, inp };
+  }
+  return { no: inp, ler, inp };
+}
+
 function montarCampos(campos, iniciais = {}, ctx) {
   const blocos = [];
   const leitores = {};
-  const arquivos = {}; // campo -> [{ id, nome, tamanho }]
+  const arquivos = {};      // campo -> [{ id, nome, tamanho }]
+  const preparos = [];      // envios que acontecem só na hora de enviar (assinaturas)
   const lista = el('div', { class: 'fo-campos' });
+  const obrigMarca = (c) => (c.obrig ? el('span', { class: 'fo-obrig', 'aria-hidden': 'true' }, ' *') : null);
 
   for (const c of campos) {
-    if (c.tipo === 'automatico') continue;
     const id = `c-${c.id}`;
     let bloco;
-    const rotulo = c.rotulo ? el('label', { for: id, class: 'fo-rotulo' }, c.rotulo, c.obrig ? el('span', { class: 'fo-obrig', 'aria-hidden': 'true' }, ' *') : null) : null;
+    const rotulo = c.rotulo ? el('label', { for: id, class: 'fo-rotulo' }, c.rotulo, obrigMarca(c)) : null;
     const ajuda = c.ajuda ? el('p', { class: 'fo-ajuda', id: `${id}-ajuda` }, c.ajuda) : null;
     const erro = el('p', { class: 'fo-erro', id: `${id}-erro`, role: 'alert' });
     const ini = iniciais[c.id];
-    const comum = { id, name: c.id, 'aria-describedby': c.ajuda ? `${id}-ajuda` : null, required: c.obrig || null, oninput: () => ctx.mudou() };
+    const t = c.tipo;
 
-    if (c.tipo === 'secao') {
+    if (t === 'secao') {
       bloco = el('div', { class: 'fo-secao' }, el('h2', {}, c.rotulo), ajuda);
-    } else if (c.tipo === 'paragrafo') {
+    } else if (t === 'paragrafo') {
       bloco = el('div', { class: 'fo-paragrafo' }, ...paragrafos(c.texto));
-    } else if (['texto', 'email', 'telefone', 'data', 'numero', 'link', 'assinatura'].includes(c.tipo)) {
-      const tipo = { texto: 'text', email: 'email', telefone: 'tel', data: 'date', numero: 'number', link: 'url', assinatura: 'text' }[c.tipo];
-      const inp = el('input', {
-        ...comum, type: tipo, value: ini ?? '', maxlength: c.tipo === 'texto' ? c.max || 300 : null,
-        min: c.min ?? null, max: c.max_valor ?? null, step: c.tipo === 'numero' ? 'any' : null,
-        autocomplete: c.tipo === 'email' ? 'email' : c.tipo === 'telefone' ? 'tel' : /^nome/.test(c.id) ? 'name' : null,
-        inputmode: c.tipo === 'telefone' ? 'tel' : null, placeholder: c.tipo === 'assinatura' ? 'Digite seu nome completo' : null,
-      });
-      leitores[c.id] = () => (c.tipo === 'numero' && inp.value !== '' ? Number(inp.value) : inp.value.trim());
-      bloco = el('div', { class: 'fo-campo' }, rotulo, ajuda, inp, erro);
-    } else if (c.tipo === 'texto_longo') {
-      const ta = el('textarea', { ...comum, rows: 5, maxlength: c.max || 6000 }, ini ?? '');
+    } else if (t === 'automatico') {
+      const v = ctx.automaticos?.[c.id];
+      if (!v) continue;
+      bloco = el('div', { class: 'fo-campo fo-automatico' }, el('span', { class: 'fo-rotulo' }, c.rotulo), el('p', { class: 'fo-valor' }, v));
+    } else if (['texto', 'email', 'telefone', 'numero', 'moeda', 'cpf', 'cnpj', 'cep', 'link', 'data'].includes(t)) {
+      const s = campoSimples(c, ini, { id, aoMudar: () => ctx.mudou(), erro });
+      if (s.inp) { s.inp.required = !!c.obrig; if (c.ajuda) s.inp.setAttribute('aria-describedby', `${id}-ajuda`); }
+      leitores[c.id] = s.ler;
+      bloco = el('div', { class: 'fo-campo' }, rotulo, ajuda, s.no, erro);
+    } else if (t === 'texto_longo') {
+      const ta = el('textarea', { id, name: c.id, rows: 5, maxlength: c.max || 6000, required: c.obrig || null, oninput: () => ctx.mudou() }, ini ?? '');
       leitores[c.id] = () => ta.value.trim();
       bloco = el('div', { class: 'fo-campo' }, rotulo, ajuda, ta, erro);
-    } else if (c.tipo === 'escolha' || (c.tipo === 'marcar' && c.opcoes?.length)) {
-      const multipla = c.tipo === 'marcar' || c.multipla;
+    } else if (t === 'escolha' || (t === 'marcar' && c.opcoes?.length)) {
+      const multipla = t === 'marcar' || c.multipla;
       const marcados = new Set(Array.isArray(ini) ? ini : ini ? [ini] : []);
       const ops = c.opcoes.map((o, i) => el('label', { class: 'fo-opcao' },
         el('input', { type: multipla ? 'checkbox' : 'radio', name: c.id, value: o, id: `${id}-${i}`, checked: marcados.has(o) || null, onchange: () => ctx.mudou() }),
@@ -164,29 +213,23 @@ function montarCampos(campos, iniciais = {}, ctx) {
         const v = [...bloco.querySelectorAll('input:checked')].map((x) => x.value);
         return multipla ? v : v[0] ?? '';
       };
-      bloco = el('fieldset', { class: 'fo-campo fo-grupo' },
-        el('legend', { class: 'fo-rotulo' }, c.rotulo, c.obrig ? el('span', { class: 'fo-obrig', 'aria-hidden': 'true' }, ' *') : null),
-        ajuda, el('div', { class: 'fo-opcoes' }, ops), erro);
-    } else if (c.tipo === 'marcar' || c.tipo === 'consentimento') {
+      bloco = el('fieldset', { class: 'fo-campo fo-grupo' }, el('legend', { class: 'fo-rotulo' }, c.rotulo, obrigMarca(c)), ajuda, el('div', { class: 'fo-opcoes' }, ops), erro);
+    } else if (t === 'marcar' || t === 'consentimento') {
       const cb = el('input', { type: 'checkbox', id, name: c.id, checked: ini ? true : null, onchange: () => ctx.mudou() });
       leitores[c.id] = () => cb.checked;
-      const texto = c.tipo === 'consentimento' && c.texto ? el('div', { class: 'fo-termo' }, ...paragrafos(c.texto)) : null;
-      bloco = el('div', { class: 'fo-campo' }, texto,
-        el('label', { class: 'fo-opcao', for: id }, cb, el('span', {}, c.rotulo, c.obrig ? el('span', { class: 'fo-obrig', 'aria-hidden': 'true' }, ' *') : null)),
-        ajuda, erro);
-    } else if (c.tipo === 'arquivo') {
+      const termo = t === 'consentimento' && c.texto ? el('div', { class: 'fo-termo' }, ...paragrafos(c.texto)) : null;
+      bloco = el('div', { class: 'fo-campo' }, termo, el('label', { class: 'fo-opcao', for: id }, cb, el('span', {}, c.rotulo, obrigMarca(c))), ajuda, erro);
+    } else if (t === 'arquivo') {
       arquivos[c.id] = (ctx.arquivosIniciais || []).filter((a) => (Array.isArray(ini) ? ini : []).includes(a.id));
       const listaArq = el('ul', { class: 'fo-arquivos' });
       const max = c.max || 1;
-      const aceitos = c.tipos_arquivo?.length ? c.tipos_arquivo.map((t) => '.' + t).join(',') : null;
+      const aceitos = c.tipos_arquivo?.length ? c.tipos_arquivo.map((x) => '.' + x).join(',') : null;
       const inp = el('input', { type: 'file', id, accept: aceitos, multiple: max > 1 || null, class: 'fo-arquivo-input' });
       const botao = el('label', { for: id, class: 'fo-botao fo-botao-leve' }, 'Escolher arquivo');
       const desenhar = () => {
         listaArq.replaceChildren(...arquivos[c.id].map((a) => el('li', {},
           el('span', {}, a.nome, a.tamanho ? ` · ${tamanho(a.tamanho)}` : ''),
-          el('button', { type: 'button', class: 'fo-tirar', 'aria-label': `Tirar ${a.nome}`, onclick: () => {
-            arquivos[c.id] = arquivos[c.id].filter((x) => x !== a); desenhar(); ctx.mudou();
-          } }, '×'))));
+          el('button', { type: 'button', class: 'fo-tirar', 'aria-label': `Tirar ${a.nome}`, onclick: () => { arquivos[c.id] = arquivos[c.id].filter((x) => x !== a); desenhar(); ctx.mudou(); } }, '×'))));
         botao.style.display = arquivos[c.id].length >= max ? 'none' : '';
       };
       inp.addEventListener('change', async () => {
@@ -195,7 +238,7 @@ function montarCampos(campos, iniciais = {}, ctx) {
         erro.textContent = '';
         for (const f of escolhidos) {
           const ext = (f.name.toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '';
-          if (c.tipos_arquivo?.length && !c.tipos_arquivo.includes(ext)) { erro.textContent = `Só ${c.tipos_arquivo.map((t) => t.toUpperCase()).join(', ')}.`; continue; }
+          if (c.tipos_arquivo?.length && !c.tipos_arquivo.includes(ext)) { erro.textContent = `Só ${c.tipos_arquivo.map((x) => x.toUpperCase()).join(', ')}.`; continue; }
           if (f.size > (c.max_mb || 20) * 1048576) { erro.textContent = `No máximo ${c.max_mb || 20} MB por arquivo.`; continue; }
           const item = el('li', { class: 'fo-enviando' }, el('span', {}, f.name), el('progress', { max: 1, value: 0 }));
           listaArq.append(item);
@@ -211,22 +254,75 @@ function montarCampos(campos, iniciais = {}, ctx) {
         }
       });
       leitores[c.id] = () => arquivos[c.id].map((a) => a.id);
-      bloco = el('div', { class: 'fo-campo' }, el('span', { class: 'fo-rotulo' }, c.rotulo, c.obrig ? el('span', { class: 'fo-obrig', 'aria-hidden': 'true' }, ' *') : null),
-        ajuda, listaArq, inp, botao,
-        el('p', { class: 'fo-ajuda' }, [c.tipos_arquivo?.length ? c.tipos_arquivo.map((t) => t.toUpperCase()).join(', ') : null,
-          `até ${c.max_mb || 20} MB`, max > 1 ? `até ${max} arquivos` : null].filter(Boolean).join(' · ')),
+      bloco = el('div', { class: 'fo-campo' }, el('span', { class: 'fo-rotulo' }, c.rotulo, obrigMarca(c)), ajuda, listaArq, inp, botao,
+        el('p', { class: 'fo-ajuda' }, [c.tipos_arquivo?.length ? c.tipos_arquivo.map((x) => x.toUpperCase()).join(', ') : null, `até ${c.max_mb || 20} MB`, max > 1 ? `até ${max} arquivos` : null].filter(Boolean).join(', ')),
         erro);
       queueMicrotask(desenhar);
-    } else if (c.tipo === 'tabela' || c.tipo === 'pessoas') {
-      const ta = el('textarea', { ...comum, rows: 4, placeholder: c.tipo === 'pessoas' ? 'Uma pessoa por linha' : 'Uma linha por item' },
-        Array.isArray(ini) ? ini.join('\n') : ini ?? '');
-      leitores[c.id] = () => ta.value.split('\n').map((x) => x.trim()).filter(Boolean);
-      bloco = el('div', { class: 'fo-campo' }, rotulo, ajuda, ta, erro);
+    } else if (t === 'tabela' || t === 'pessoas') {
+      // uma linha por item; cada coluna com o seu tipo (e a sua máscara)
+      const cols = c.colunas || [];
+      const corpo = el('div', { class: 'fo-tabela__corpo' });
+      const linhas = [];
+      const novaLinha = (valores = {}) => {
+        const celulas = cols.map((k, j) => {
+          const s = campoSimples(k, valores[k.id], { id: `${id}-${linhas.length}-${j}`, aoMudar: () => ctx.mudou(), rotuloAria: k.rotulo });
+          return { k, s, no: el('div', { class: 'fo-celula' }, el('span', { class: 'fo-celula__rot', 'aria-hidden': 'true' }, k.rotulo), s.no) };
+        });
+        const linha = { celulas };
+        const tirar = el('button', { type: 'button', class: 'fo-tirar', 'aria-label': 'Tirar esta linha', onclick: () => {
+          linhas.splice(linhas.indexOf(linha), 1); linha.no.remove(); botaoMais.hidden = false; ctx.mudou();
+        } }, '×');
+        linha.no = el('div', { class: 'fo-tabela__linha', style: `--colunas:${cols.length}` }, ...celulas.map((x) => x.no), tirar);
+        linhas.push(linha);
+        corpo.append(linha.no);
+        botaoMais.hidden = linhas.length >= (c.max || 20);
+        return linha;
+      };
+      const botaoMais = el('button', { type: 'button', class: 'fo-botao fo-botao-leve', onclick: () => { novaLinha().celulas[0]?.s.inp?.focus(); } }, t === 'pessoas' ? 'Adicionar pessoa' : 'Adicionar linha');
+      const cab = el('div', { class: 'fo-tabela__cab', style: `--colunas:${cols.length}`, 'aria-hidden': 'true' }, ...cols.map((k) => el('span', {}, k.rotulo, k.obrig ? ' *' : '')), el('span'));
+      (Array.isArray(ini) && ini.length ? ini : [{}]).forEach((v) => novaLinha(v));
+      leitores[c.id] = () => linhas.map((l) => Object.fromEntries(l.celulas.map(({ k, s }) => [k.id, s.ler()]))).filter((l) => Object.values(l).some((x) => x));
+      bloco = el('div', { class: 'fo-campo fo-tabela' }, el('span', { class: 'fo-rotulo' }, c.rotulo, obrigMarca(c)), ajuda, cab, corpo, botaoMais, erro);
+    } else if (t === 'assinatura') {
+      // assina com o dedo ou o mouse; o desenho sobe como PNG na hora de enviar
+      const tela = el('canvas', { class: 'fo-assinatura__tela', width: 1200, height: 360, 'aria-label': 'Quadro para assinar', role: 'img' });
+      const nome = el('input', { type: 'text', id, placeholder: 'Nome completo de quem assina', autocomplete: 'name', oninput: () => ctx.mudou() });
+      nome.addEventListener('blur', () => { if (nome.value.trim()) nome.value = FMT.lerTexto(nome.value, 'nome'); });
+      const estado = { tracos: 0, enviado: /^arq_/.test(ini?.arquivo || '') ? ini.arquivo : null, mudou: false };
+      if (ini?.nome) nome.value = ini.nome;
+      const g = tela.getContext('2d');
+      const tinta = () => getComputedStyle(document.body).getPropertyValue('--tinta').trim() || '#202020';
+      let desenhando = false;
+      const ponto = (ev) => { const r = tela.getBoundingClientRect(); return [(ev.clientX - r.left) * (tela.width / r.width), (ev.clientY - r.top) * (tela.height / r.height)]; };
+      tela.addEventListener('pointerdown', (ev) => { desenhando = true; tela.setPointerCapture(ev.pointerId); g.beginPath(); g.moveTo(...ponto(ev)); g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = tinta(); });
+      tela.addEventListener('pointermove', (ev) => { if (!desenhando) return; g.lineTo(...ponto(ev)); g.stroke(); });
+      const fim = () => { if (!desenhando) return; desenhando = false; estado.tracos++; estado.mudou = true; ctx.mudou(); };
+      tela.addEventListener('pointerup', fim);
+      tela.addEventListener('pointercancel', fim);
+      const limpar = el('button', { type: 'button', class: 'fo-botao fo-botao-leve', onclick: () => { g.clearRect(0, 0, tela.width, tela.height); estado.tracos = 0; estado.enviado = null; estado.mudou = false; ctx.mudou(); } }, 'Limpar');
+      const ja = estado.enviado ? el('p', { class: 'fo-ajuda' }, 'Assinatura já enviada. Para trocar, assine de novo no quadro.') : null;
+      preparos.push(async () => {
+        if (!estado.mudou || !estado.tracos) return;
+        // o PNG vai com fundo transparente e o traço sempre escuro (no fundo Azul, a tela mostra o traço claro)
+        const copia = Object.assign(document.createElement('canvas'), { width: tela.width, height: tela.height });
+        const gc = copia.getContext('2d');
+        gc.drawImage(tela, 0, 0);
+        gc.globalCompositeOperation = 'source-in';
+        gc.fillStyle = '#202020';
+        gc.fillRect(0, 0, copia.width, copia.height);
+        const blob = await new Promise((ok) => copia.toBlob(ok, 'image/png'));
+        const r = await ctx.enviarArquivo(c.id, new File([blob], 'assinatura.png', { type: 'image/png' }));
+        estado.enviado = r.arquivo.id;
+        estado.mudou = false;
+      });
+      leitores[c.id] = () => ({ nome: nome.value.trim(), arquivo: estado.enviado || (estado.tracos ? '__pendente' : '') });
+      bloco = el('div', { class: 'fo-campo fo-assinatura' }, el('label', { for: id, class: 'fo-rotulo' }, c.rotulo, obrigMarca(c)), ajuda,
+        el('div', { class: 'fo-assinatura__quadro' }, tela, el('span', { class: 'fo-assinatura__linha', 'aria-hidden': 'true' })),
+        el('div', { class: 'fo-assinatura__pe' }, ja, limpar), nome, erro);
     } else continue;
     bloco.dataset.campo = c.id;
-    // o aviso de erro some assim que a pessoa mexe no campo
     bloco.addEventListener('input', () => { erro.textContent = ''; });
-    bloco.addEventListener('change', () => { if (c.tipo !== 'arquivo') erro.textContent = ''; });
+    bloco.addEventListener('change', () => { if (t !== 'arquivo') erro.textContent = ''; });
     blocos.push({ c, bloco, erro });
     lista.append(bloco);
   }
@@ -234,7 +330,7 @@ function montarCampos(campos, iniciais = {}, ctx) {
   const valores = () => {
     const v = {};
     for (const { c } of blocos) {
-      if (SO_EXIBICAO.includes(c.tipo) || !leitores[c.id]) continue;
+      if (!leitores[c.id]) continue;
       if (!condicaoBate(c, v)) continue;
       v[c.id] = leitores[c.id]();
     }
@@ -248,25 +344,34 @@ function montarCampos(campos, iniciais = {}, ctx) {
       if (mostra && leitores[c.id]) v[c.id] = leitores[c.id]();
     }
   };
-  const vazio = (x) => x === undefined || x === null || x === '' || x === false || (Array.isArray(x) && !x.length);
+  const vazio = (x) => x === undefined || x === null || x === '' || x === false || (Array.isArray(x) && !x.length) || (typeof x === 'object' && !Array.isArray(x) && !x.nome && !x.arquivo);
+  // confere antes de mandar: obrigatórios e formatos (a mesma regra do servidor)
   const conferir = () => {
     const v = valores();
     let primeiro = null;
     for (const { c, bloco, erro } of blocos) {
-      if (!erro) continue;
+      if (!erro || bloco.hidden || !leitores[c.id]) continue;
       erro.textContent = '';
-      if (bloco.hidden || !c.obrig || !leitores[c.id]) continue;
-      if (vazio(v[c.id])) {
-        erro.textContent = c.tipo === 'consentimento' ? 'É preciso aceitar para enviar.' : 'Obrigatório.';
-        primeiro ||= bloco;
-      } else if (c.tipo === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v[c.id])) {
-        erro.textContent = 'Confira o e-mail.';
-        primeiro ||= bloco;
+      const x = v[c.id];
+      let msg = '';
+      if (vazio(x)) { if (c.obrig) msg = c.tipo === 'consentimento' ? 'É preciso aceitar para enviar.' : 'Obrigatório.'; }
+      else if (LEITOR[c.tipo]) { try { LEITOR[c.tipo](x, c); } catch (e) { msg = e.message.replace(/^./, (y) => y.toUpperCase()) + '.'; } }
+      else if (c.tipo === 'assinatura' && !(x.nome && x.arquivo)) msg = x.arquivo ? 'Escreva o nome de quem assina.' : 'Assine no quadro.';
+      else if (c.tipo === 'tabela' || c.tipo === 'pessoas') {
+        x.forEach((linha, i) => {
+          for (const k of c.colunas) {
+            if (msg) break;
+            if (!linha[k.id]) { if (k.obrig) msg = `Linha ${i + 1}: falta ${k.rotulo}.`; continue; }
+            if (LEITOR[k.tipo]) { try { LEITOR[k.tipo](linha[k.id], k); } catch (e) { msg = `Linha ${i + 1}, ${k.rotulo}: ${e.message}.`; } }
+          }
+        });
       }
+      if (msg) { erro.textContent = msg; primeiro ||= bloco; }
     }
-    if (primeiro) { primeiro.scrollIntoView({ behavior: 'smooth', block: 'center' }); primeiro.querySelector('input, textarea')?.focus({ preventScroll: true }); }
+    if (primeiro) { primeiro.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); primeiro.querySelector('input, textarea')?.focus({ preventScroll: true }); }
     return !primeiro;
   };
+  const prepararEnvio = async () => { for (const p of preparos) await p(); };
   // erros do servidor ("Rótulo: mensagem") voltam para os campos
   const mostrarErros = (lista) => {
     const sobra = [];
@@ -278,16 +383,26 @@ function montarCampos(campos, iniciais = {}, ctx) {
     return sobra;
   };
   queueMicrotask(aplicarCondicoes);
-  return { no: lista, valores, conferir, mostrarErros, aplicarCondicoes };
+  return { no: lista, valores, conferir, prepararEnvio, mostrarErros, aplicarCondicoes };
 }
 
-// ---------------------------------------------------------------- Turnstile
+// ---------------------------------------------------------------- Turnstile (proteção contra spam)
+// O widget fica escondido e só aparece se a Cloudflare precisar que a pessoa confirme. O token chega pelo callback;
+// se na hora de enviar ainda não chegou, a página espera e, se preciso, mostra o quadro e diz o que fazer.
 
 let turnstileId = null;
+let turnstileToken = null;
+let caixaTurnstile = null;
 function carregarTurnstile(alvo) {
+  caixaTurnstile = alvo;
   return new Promise((ok) => {
     const desenhar = () => {
-      turnstileId = window.turnstile.render(alvo, { sitekey: TURNSTILE_SITE, language: 'pt-br', theme: 'light', appearance: 'interaction-only' });
+      turnstileId = window.turnstile.render(alvo, {
+        sitekey: TURNSTILE_SITE, language: 'pt-br', theme: document.body.dataset.fundo === 'azul' ? 'dark' : 'light', appearance: 'interaction-only',
+        callback: (t) => { turnstileToken = t; alvo.querySelector('.fo-turnstile__msg')?.remove(); },
+        'expired-callback': () => { turnstileToken = null; },
+        'error-callback': () => { turnstileToken = null; },
+      });
       ok();
     };
     if (window.turnstile) return desenhar();
@@ -296,14 +411,16 @@ function carregarTurnstile(alvo) {
   });
 }
 async function tokenTurnstile() {
-  for (let i = 0; i < 40; i++) {
-    const t = window.turnstile?.getResponse(turnstileId);
-    if (t) return t;
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  return window.turnstile?.getResponse(turnstileId) || null;
+  if (turnstileToken) return turnstileToken;
+  if (caixaTurnstile && !caixaTurnstile.querySelector('.fo-turnstile__msg')) caixaTurnstile.prepend(el('p', { class: 'fo-turnstile__msg' }, 'Conferindo que você não é um robô…'));
+  for (let i = 0; i < 120 && !turnstileToken; i++) await new Promise((r) => setTimeout(r, 250));
+  if (turnstileToken) return turnstileToken;
+  const msg = caixaTurnstile?.querySelector('.fo-turnstile__msg');
+  if (msg) msg.textContent = 'Confirme no quadro abaixo que você não é um robô e envie de novo.';
+  caixaTurnstile?.scrollIntoView({ block: 'center' });
+  throw Object.assign(new Error('Falta a verificação contra robôs, logo acima do botão Enviar.'), { turnstile: true });
 }
-const reiniciarTurnstile = () => { try { window.turnstile?.reset(turnstileId); } catch { /* nada */ } };
+const reiniciarTurnstile = () => { turnstileToken = null; try { window.turnstile?.reset(turnstileId); } catch { /* nada */ } };
 
 // ---------------------------------------------------------------- formulário público
 
@@ -325,6 +442,7 @@ async function publico() {
 
   let rascunho = null; // { id, chave }, criado no primeiro arquivo
   const ctx = {
+    automaticos: d.automaticos || {},
     mudou: () => campos.aplicarCondicoes(),
     enviarArquivo: async (campo, f, aoProgredir) => {
       if (!rascunho) {
@@ -348,6 +466,7 @@ async function publico() {
     enviar.disabled = true;
     enviar.textContent = 'Enviando…';
     try {
+      await campos.prepararEnvio();
       const dados = campos.valores();
       let r;
       if (rascunho) {
@@ -361,7 +480,8 @@ async function publico() {
     } catch (e) {
       reiniciarTurnstile();
       const sobra = campos.mostrarErros(e.dados?.erros);
-      const msg = e.status === 410 ? 'Este formulário acabou de ser encerrado.' : (sobra.length ? sobra.join(' · ') : (e.dados?.erros ? 'Confira os campos marcados.' : e.message));
+      const msg = e.status === 410 ? 'Este formulário acabou de ser encerrado.' : e.dados?.turnstile ? 'A verificação contra robôs expirou. Envie de novo.'
+        : (sobra.length ? sobra.join(' · ') : (e.dados?.erros ? 'Confira os campos marcados.' : e.message));
       erroGeral.textContent = msg === 'falhou' || msg === 'sem conexão' ? 'Não foi possível enviar. Confira a conexão e tente de novo.' : msg;
       erroGeral.hidden = false;
       enviar.disabled = false;
@@ -405,6 +525,7 @@ async function cliente() {
     }, 1200);
   };
   const ctx = {
+    automaticos: d.automaticos || {},
     arquivosIniciais: resp?.arquivos || [],
     mudou: () => { campos.aplicarCondicoes(); salvar(); },
     enviarArquivo: (campo, f, aoProgredir) => chamar(`/r/${token}/arquivos/${campo}?nome=${encodeURIComponent(f.name)}`,
@@ -423,6 +544,7 @@ async function cliente() {
     enviar.disabled = true;
     enviar.textContent = 'Enviando…';
     try {
+      await campos.prepararEnvio();
       const r = await chamar(`/r/${token}`, { metodo: 'POST', corpo: { dados: campos.valores(), enviar: true } });
       aviso('Resposta enviada', r.texto_final || 'O Odisse recebeu sua resposta. Se precisar mudar algo, é só abrir este link de novo.', form);
       window.scrollTo({ top: 0 });
