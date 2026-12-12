@@ -415,8 +415,13 @@ function carregarTurnstile(alvo) {
     document.head.append(el('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__aoTurnstile&render=explicit', async: true, defer: true }));
   });
 }
-async function tokenTurnstile() {
+// quieto: para salvar aos poucos; espera um pouco sem mexer na tela e desiste (tenta de novo na próxima mudança)
+async function tokenTurnstile({ quieto = false } = {}) {
   if (turnstileToken) return turnstileToken;
+  if (quieto) {
+    for (let i = 0; i < 40 && !turnstileToken; i++) await new Promise((r) => setTimeout(r, 250));
+    return turnstileToken;
+  }
   if (caixaTurnstile && !caixaTurnstile.querySelector('.fo-turnstile__msg')) caixaTurnstile.prepend(el('p', { class: 'fo-turnstile__msg' }, 'Conferindo que você não é um robô…'));
   for (let i = 0; i < 120 && !turnstileToken; i++) await new Promise((r) => setTimeout(r, 250));
   if (turnstileToken) return turnstileToken;
@@ -445,17 +450,54 @@ async function publico() {
     return aviso(t, d.motivo === 'ainda_nao_abriu' && d.abre_em ? `Este formulário abre em ${new Date(d.abre_em).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}.` : x, form);
   }
 
-  let rascunho = null; // { id, chave }, criado no primeiro arquivo
+  // rascunho { id, chave }: criado no primeiro arquivo ou, se o formulário registra incompletas, na primeira resposta
+  let rascunho = null;
+  let criando = null;
+  const garantirRascunho = (quieto = false) => {
+    if (rascunho) return Promise.resolve(rascunho);
+    criando ||= (async () => {
+      const t = await tokenTurnstile({ quieto });
+      if (!t) return null;
+      try {
+        rascunho = await chamar(`/f/${encodeURIComponent(slug)}/respostas`, { metodo: 'POST', corpo: { enviar: false, origem, turnstile: t } });
+        return rascunho;
+      } finally { reiniciarTurnstile(); }
+    })().finally(() => { criando = null; });
+    return criando;
+  };
+  // respostas incompletas: o que a pessoa preenche fica salvo aos poucos (aviso na política de privacidade)
+  const salvaAosPoucos = !!d.incompletas;
+  let salvarDepois = null;
+  let salvando = Promise.resolve();
+  const temAlgo = (v) => Object.values(v).some((x) => x !== undefined && x !== null && x !== '' && x !== false && !(Array.isArray(x) && !x.length));
+  const salvarAgora = () => {
+    clearTimeout(salvarDepois);
+    salvarDepois = null;
+    salvando = salvando.then(async () => {
+      const dados = campos.valores();
+      if (!temAlgo(dados)) return;
+      const r = await garantirRascunho(true);
+      if (r) await chamar(`/f/${encodeURIComponent(slug)}/respostas/${r.id}/salvar`, { metodo: 'POST', corpo: { chave: r.chave, dados } });
+    }).catch(() => { /* fica para a próxima mudança */ });
+    return salvando;
+  };
+  if (salvaAosPoucos) {
+    // ao sair da página, o último trecho vai junto (se o rascunho já existe)
+    addEventListener('pagehide', () => {
+      if (!rascunho || !salvarDepois) return;
+      clearTimeout(salvarDepois);
+      fetch(`${API}/f/${encodeURIComponent(slug)}/respostas/${rascunho.id}/salvar`, { method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chave: rascunho.chave, dados: campos.valores() }) }).catch(() => {});
+    });
+  }
   const ctx = {
     automaticos: d.automaticos || {},
-    mudou: () => campos.aplicarCondicoes(),
+    mudou: () => {
+      campos.aplicarCondicoes();
+      if (salvaAosPoucos) { clearTimeout(salvarDepois); salvarDepois = setTimeout(salvarAgora, 2500); }
+    },
     enviarArquivo: async (campo, f, aoProgredir) => {
-      if (!rascunho) {
-        const t = await tokenTurnstile();
-        try {
-          rascunho = await chamar(`/f/${encodeURIComponent(slug)}/respostas`, { metodo: 'POST', corpo: { enviar: false, origem, turnstile: t } });
-        } finally { reiniciarTurnstile(); }
-      }
+      await garantirRascunho();
       return chamar(`/f/${encodeURIComponent(slug)}/respostas/${rascunho.id}/arquivos/${campo}?chave=${rascunho.chave}&nome=${encodeURIComponent(f.name)}`,
         { metodo: 'PUT', binario: f, tipo: f.type, aoProgredir });
     },
@@ -470,6 +512,9 @@ async function publico() {
     if (!campos.conferir()) return;
     enviar.disabled = true;
     enviar.textContent = 'Enviando…';
+    clearTimeout(salvarDepois);
+    salvarDepois = null;
+    await salvando;
     try {
       await campos.prepararEnvio();
       const dados = campos.valores();
