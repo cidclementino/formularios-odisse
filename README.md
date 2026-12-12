@@ -13,6 +13,7 @@ respostas. Regras e estrutura de dados: `universo-odisse/dados/DECISOES.md › F
 | `/<slug>/` | Formulário público. A casca (`<slug>/index.html`: título, descrição e o script) é criada pelo Universo ao publicar. |
 | `/?f=<slug>` | O mesmo, antes de a casca existir. `404.html` também atende `/<slug>/` sem casca. |
 | `/r/#<token>` | Link privado do cliente. O token fica depois do `#`: não chega a servidor nenhum. |
+| `/previa/#<token>` | Prévia do rascunho, aberta pelo “Ver prévia” do editor. Link de 1 h; Enviar só confere e mostra o fim, sem gravar. |
 | `?origem=…` | Registrada na resposta (ex.: `f.odisse.com.br/candidatura/?origem=contato`). `utm_source` também vale. |
 
 ## Peças

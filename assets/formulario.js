@@ -4,6 +4,7 @@
 //   /<slug>/        formulário público (casca criada pelo Universo ao publicar; o slug vem de data-slug)
 //   /?f=<slug>      o mesmo, antes de a casca existir
 //   /r/#<token>     link privado do cliente (o token fica depois do #: não vai a servidor nenhum)
+//   /previa/#<token> prévia do rascunho, aberta pelo editor do Universo (link de 1 h; nada é gravado)
 // O formulário vem da API (Worker formularios-odisse); nada do conteúdo mora neste repositório.
 
 import * as FMT from 'https://universo.odisse.com.br/worker/dados/formatos.js';
@@ -20,10 +21,12 @@ const SO_EXIBICAO = ['secao', 'paragrafo', 'automatico'];
 
 const raiz = document.getElementById('formulario');
 const params = new URLSearchParams(location.search);
-const token = location.pathname.replace(/\/+$/, '').endsWith('/r') ? location.hash.slice(1) : null;
+const caminho = location.pathname.replace(/\/+$/, '');
+const token = caminho.endsWith('/r') ? location.hash.slice(1) : null;
+const tokenPrevia = caminho.endsWith('/previa') ? location.hash.slice(1) : null;
 // casca (data-slug) → ?f= → primeiro trecho do endereço (404.html, antes de a casca existir)
 const doCaminho = (location.pathname.split('/').filter(Boolean)[0] || '').toLowerCase();
-const slug = token ? null : (document.body.dataset.slug || params.get('f') || (/^[a-z0-9-]{2,60}$/.test(doCaminho) ? doCaminho : ''));
+const slug = token !== null || tokenPrevia !== null ? null : (document.body.dataset.slug || params.get('f') || (/^[a-z0-9-]{2,60}$/.test(doCaminho) ? doCaminho : ''));
 const origem = params.get('origem') || params.get('utm_source') || null;
 
 // ---------------------------------------------------------------- utilidades
@@ -84,12 +87,13 @@ async function chamar(caminho, { metodo = 'GET', corpo, binario, tipo, aoProgred
 
 // ---------------------------------------------------------------- moldura
 
+let notaTopo = null; // na prévia: uma linha discreta ao lado do logotipo
 function moldura(form, ...conteudo) {
   document.body.dataset.fundo = form?.fundo === 'azul' ? 'azul' : 'claro';
   const logo = el('a', { href: 'https://www.odisse.com.br', class: 'fo-logo', 'aria-label': 'Odisse' }, 'ODISSE');
   carregarLogo().then((svg) => { if (svg) { logo.innerHTML = svg; logo.querySelector('svg')?.setAttribute('aria-hidden', 'true'); } });
   raiz.replaceChildren(
-    el('header', { class: 'fo-topo' }, logo),
+    el('header', { class: 'fo-topo' }, logo, notaTopo ? el('span', { class: 'fo-nota' }, notaTopo) : null),
     el('div', { class: 'fo-corpo' }, ...conteudo),
     el('footer', { class: 'fo-base' },
       el('span', {}, 'Odisse, Estúdio de Arquitetura e Design'),
@@ -118,7 +122,8 @@ function condicaoBate(c, valores) {
   if (typeof c.se.valor === 'boolean') return !!atual === c.se.valor;
   const quer = Array.isArray(c.se.valor) ? c.se.valor : [c.se.valor];
   const tem = Array.isArray(atual) ? atual : atual === undefined || atual === null || atual === '' ? [] : [String(atual)];
-  return quer.some((v) => tem.includes(String(v)));
+  // todas (e): todas as opções marcadas; senão, qualquer uma (ou)
+  return c.se.todas ? quer.every((v) => tem.includes(String(v))) : quer.some((v) => tem.includes(String(v)));
 }
 
 // Monta o formulário. Devolve { no, valores(), conferir(), prepararEnvio(), mostrarErros(lista), aplicarCondicoes() }.
@@ -570,7 +575,48 @@ async function cliente() {
     f);
 }
 
-(token !== null ? cliente() : publico()).catch((e) => {
+// ---------------------------------------------------------------- prévia do rascunho
+// O mesmo desenho e as mesmas regras; Enviar confere as respostas e mostra o fim, sem gravar nada. Arquivos e
+// assinatura ficam só no navegador.
+
+async function previa() {
+  if (!/^frm_[\w-]+\.\d+\.[\w-]+$/.test(tokenPrevia || '')) return aviso('Prévia indisponível', 'Abra a prévia pelo botão “Ver prévia” no editor do formulário.');
+  let d;
+  try {
+    d = await chamar(`/p/${tokenPrevia}`);
+  } catch (e) {
+    return aviso('Prévia indisponível', e.status === 410 || e.dados?.erro === 'previa_expirada'
+      ? 'Este link de prévia vale por uma hora e já expirou. Abra de novo pelo botão “Ver prévia” no editor.'
+      : 'Abra a prévia pelo botão “Ver prévia” no editor do formulário.');
+  }
+  const form = d.formulario;
+  document.title = `Prévia · ${form.titulo} · Odisse`;
+  const hora = d.previa?.salvo_em ? new Date(d.previa.salvo_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : null;
+  notaTopo = `Prévia do rascunho${hora ? ` · salvo às ${hora}` : ''} · nada é gravado`;
+  let n = 0;
+  const ctx = {
+    automaticos: d.automaticos || {},
+    mudou: () => campos.aplicarCondicoes(),
+    enviarArquivo: async (_campo, f, aoProgredir) => { aoProgredir?.(1); return { arquivo: { id: `previa-${++n}`, nome: f.name, tamanho: f.size } }; },
+  };
+  const campos = montarCampos(form.campos, {}, ctx);
+  const enviar = el('button', { type: 'submit', class: 'fo-botao' }, 'Enviar');
+  const f = el('form', { class: 'fo-form', novalidate: true, onsubmit: async (ev) => {
+    ev.preventDefault();
+    if (!campos.conferir()) return;
+    await campos.prepararEnvio();
+    aviso('Resposta enviada', form.texto_final || (form.acesso === 'cliente'
+      ? 'O Odisse recebeu sua resposta. Se precisar mudar algo, é só abrir este link de novo.' : 'Recebemos sua resposta. Obrigado.'), form);
+    raiz.querySelector('.fo-aviso')?.append(el('p', { class: 'fo-prazo' }, 'Na prévia, nada foi gravado. ', el('a', { href: location.href, onclick: (e) => { e.preventDefault(); location.reload(); } }, 'Responder de novo')));
+    window.scrollTo({ top: 0 });
+  } }, campos.no, el('div', { class: 'fo-acoes' }, enviar));
+  moldura(form,
+    el('section', { class: 'fo-abertura' }, el('h1', {}, form.titulo), ...paragrafos(form.descricao),
+      form.fecha_em ? el('p', { class: 'fo-prazo' }, `Recebe respostas até ${new Date(form.fecha_em).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}.`) : null),
+    f);
+}
+
+(tokenPrevia !== null ? previa() : token !== null ? cliente() : publico()).catch((e) => {
   console.error(e);
   aviso('Algo deu errado', 'Não foi possível abrir o formulário agora. Tente de novo em instantes.');
 });
