@@ -10,9 +10,10 @@ const API = ['localhost', '127.0.0.1'].includes(location.hostname)
   ? (new URLSearchParams(location.search).get('api') || 'http://localhost:8787')
   : 'https://formularios-odisse.reservaprojectbasework.workers.dev';
 const TURNSTILE_SITE = '0x4AAAAAAGrwdp8b3DuI10qS';
-// a marca-mãe assina todos; o núcleo aparece na cor da faixa do topo
-const LOGO = 'logos/logotipo-odisse.svg';
-const NUCLEOS = ['estudio', 'arquitetos', 'objetos', 'elaia'];
+// o logotipo da Marca entra no próprio HTML (não como imagem) para tomar a cor da tinta: escuro no Papel, claro no Azul
+const LOGO = 'https://marca.odisse.com.br/logos/logotipo-odisse.svg';
+let logoSvg = null;
+const carregarLogo = () => (logoSvg ||= fetch(LOGO).then((r) => (r.ok ? r.text() : '')).then((t) => (/^\s*<svg[\s>]/.test(t) ? t.replace(/<script[\s\S]*?<\/script>/gi, '') : '')).catch(() => ''));
 const SO_EXIBICAO = ['secao', 'paragrafo', 'automatico'];
 
 const raiz = document.getElementById('formulario');
@@ -82,12 +83,11 @@ async function chamar(caminho, { metodo = 'GET', corpo, binario, tipo, aoProgred
 // ---------------------------------------------------------------- moldura
 
 function moldura(form, ...conteudo) {
-  const nucleo = NUCLEOS.includes(form?.nucleo) ? form.nucleo : 'estudio';
-  document.body.dataset.nucleo = nucleo;
+  document.body.dataset.fundo = form?.fundo === 'azul' ? 'azul' : 'claro';
+  const logo = el('a', { href: 'https://www.odisse.com.br', class: 'fo-logo', 'aria-label': 'Odisse' }, 'ODISSE');
+  carregarLogo().then((svg) => { if (svg) { logo.innerHTML = svg; logo.querySelector('svg')?.setAttribute('aria-hidden', 'true'); } });
   raiz.replaceChildren(
-    el('header', { class: 'fo-topo' },
-      el('a', { href: 'https://www.odisse.com.br', class: 'fo-logo', 'aria-label': 'Odisse' },
-        el('img', { src: `https://marca.odisse.com.br/${LOGO}`, alt: 'Odisse' }))),
+    el('header', { class: 'fo-topo' }, logo),
     el('div', { class: 'fo-corpo' }, ...conteudo),
     el('footer', { class: 'fo-base' },
       el('span', {}, 'Odisse, Estúdio de Arquitetura e Design'),
