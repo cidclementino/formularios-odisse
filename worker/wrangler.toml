@@ -1,0 +1,11 @@
+name = "formularios-odisse"
+main = "index.js"
+compatibility_date = "2026-07-01"
+
+# O segredo do Turnstile (TURNSTILE_SECRET) é enviado pelo GitHub Actions — nunca coloque o valor aqui.
+
+# Universo (hub): só as rotas públicas dos formulários (ponto de entrada "Formularios").
+[[services]]
+binding = "UNIVERSO"
+service = "universo-hub"
+entrypoint = "Formularios"

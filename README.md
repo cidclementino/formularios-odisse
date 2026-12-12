@@ -1,1 +1,34 @@
 # formularios-odisse
+
+Página pública dos formulários do Odisse, em **https://f.odisse.com.br** (GitHub Pages). Substitui o Zite.
+
+Os formulários são montados e publicados no Universo (`universo.odisse.com.br/formularios/`, repo `universo-odisse`).
+Nenhum conteúdo mora aqui: este repositório guarda só a página que desenha o formulário e o Worker que recebe as
+respostas. Regras e estrutura de dados: `universo-odisse/dados/DECISOES.md › Formulários`.
+
+## Endereços
+
+| Endereço | O quê |
+|---|---|
+| `/<slug>/` | Formulário público. A casca (`<slug>/index.html`: título, descrição e o script) é criada pelo Universo ao publicar. |
+| `/?f=<slug>` | O mesmo, antes de a casca existir. `404.html` também atende `/<slug>/` sem casca. |
+| `/r/#<token>` | Link privado do cliente. O token fica depois do `#`: não chega a servidor nenhum. |
+| `?origem=…` | Registrada na resposta (ex.: `f.odisse.com.br/candidatura/?origem=contato`). `utm_source` também vale. |
+
+## Peças
+
+- `assets/formulario.js` e `assets/formulario.css`: a página (cores e fonte da Marca, `marca.odisse.com.br/v1/marca.css`;
+  logo do núcleo do formulário).
+- `worker/`: Worker `formularios-odisse`. Confere o Turnstile nas respostas novas e repassa ao hub pelo ponto de
+  entrada `Formularios` (service binding). Publicado pelo workflow "Publicar API" a cada mudança em `worker/`.
+- Turnstile: widget `formularios-odisse` (hostnames `f.odisse.com.br` e `localhost`); a site key pública está no
+  `formulario.js`.
+
+## Secrets do repositório
+
+`CLOUDFLARE_API_TOKEN` (token `odisse-formularios`, Workers), `CLOUDFLARE_ACCOUNT_ID`, `TURNSTILE_SECRET`.
+
+## Testar no computador
+
+`python3 -m http.server 4000` na raiz e `npx wrangler dev` em `worker/` (porta 8787); abrir
+`http://localhost:4000/?f=<slug>`. O Worker local fala com o hub publicado.

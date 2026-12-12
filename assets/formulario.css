@@ -1,0 +1,106 @@
+/* Formulários do Odisse (f.odisse.com.br). Cores e fonte vêm da Marca (marca.odisse.com.br/v1/marca.css). */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--odisse-fundo, #FAFAF7);
+  color: var(--odisse-tinta, #3F4B57);
+  font-family: var(--odisse-fonte, system-ui, sans-serif);
+  font-size: 16px;
+  line-height: 1.55;
+  --fo-painel: var(--odisse-estudio-painel, #3F4B57);
+  --fo-destaque: var(--odisse-ardosia, #3F4B57);
+  --fo-linha: color-mix(in srgb, var(--odisse-ardosia, #3F4B57) 22%, transparent);
+  --fo-suave: color-mix(in srgb, var(--odisse-ardosia, #3F4B57) 65%, transparent);
+  --fo-erro: #A3402B;
+}
+body[data-nucleo="arquitetos"] { --fo-painel: var(--odisse-arquitetos-painel); }
+body[data-nucleo="objetos"] { --fo-painel: var(--odisse-objetos-painel); --fo-destaque: var(--odisse-grafite); }
+body[data-nucleo="elaia"] { --fo-painel: var(--odisse-elaia-painel); --fo-destaque: var(--odisse-terra); }
+
+#formulario { min-height: 100vh; display: flex; flex-direction: column; }
+
+.fo-topo { padding: 28px 24px 0; max-width: 680px; width: 100%; margin: 0 auto; }
+.fo-topo::after { content: ''; display: block; height: 6px; background: var(--fo-painel); margin-top: 24px; border-radius: 3px; }
+.fo-logo { display: inline-block; color: var(--fo-destaque); }
+.fo-logo img { height: 22px; width: auto; display: block; }
+
+.fo-corpo { flex: 1; max-width: 680px; width: 100%; margin: 0 auto; padding: 36px 24px 56px; }
+.fo-base {
+  max-width: 632px; width: calc(100% - 48px); margin: 0 auto; padding: 20px 0 32px;
+  display: flex; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--fo-suave);
+  border-top: 1px solid var(--fo-linha);
+}
+.fo-base a { color: inherit; }
+
+h1 { font-size: clamp(28px, 5vw, 38px); line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 16px; color: var(--fo-destaque); }
+h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; color: var(--fo-destaque); }
+p { margin: 0 0 12px; }
+a { color: var(--fo-destaque); }
+
+.fo-abertura { margin-bottom: 36px; }
+.fo-abertura p { font-size: 17px; }
+.fo-ola { font-weight: 500; }
+.fo-prazo { font-size: 14px !important; color: var(--fo-suave); }
+
+.fo-campos { display: flex; flex-direction: column; gap: 26px; }
+.fo-secao { padding-top: 18px; border-top: 1px solid var(--fo-linha); margin-top: 8px; }
+.fo-paragrafo { color: var(--fo-suave); }
+.fo-campo { display: flex; flex-direction: column; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.fo-rotulo { font-weight: 500; font-size: 15px; padding: 0; }
+.fo-obrig { color: var(--fo-suave); }
+.fo-ajuda { font-size: 13.5px; color: var(--fo-suave); margin: 0; }
+.fo-erro { font-size: 13.5px; color: var(--fo-erro); margin: 0; min-height: 0; }
+.fo-erro:empty { display: none; }
+
+input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="number"], input[type="url"], textarea {
+  width: 100%; font: inherit; color: inherit; background: var(--odisse-branco, #fff);
+  border: 1px solid var(--fo-linha); border-radius: 8px; padding: 11px 13px; min-height: 46px;
+  transition: border-color .15s, box-shadow .15s;
+}
+textarea { resize: vertical; min-height: 120px; }
+input:focus, textarea:focus { outline: none; border-color: var(--fo-destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fo-destaque) 15%, transparent); }
+
+.fo-opcoes { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.fo-opcao { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; cursor: pointer; font-weight: 400; }
+.fo-opcao input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--fo-destaque); flex: none; }
+.fo-termo { font-size: 14px; color: var(--fo-suave); background: color-mix(in srgb, var(--odisse-nevoa, #E6E8EB) 55%, transparent); border-radius: 8px; padding: 12px 14px; }
+.fo-termo p:last-child { margin: 0; }
+
+.fo-arquivo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.fo-arquivos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fo-arquivos li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border: 1px solid var(--fo-linha); border-radius: 8px; background: var(--odisse-branco, #fff); font-size: 14px; }
+.fo-arquivos li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-arquivos progress { width: 120px; accent-color: var(--fo-destaque); }
+.fo-tirar { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--fo-suave); cursor: pointer; padding: 0 4px; }
+
+.fo-botao {
+  display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
+  font: inherit; font-weight: 500; border: 1px solid var(--fo-destaque); background: var(--fo-destaque);
+  color: var(--odisse-tinta-sobre-escuro, #fff); border-radius: 999px; padding: 12px 28px; min-height: 46px; cursor: pointer;
+}
+.fo-botao:disabled { opacity: .6; cursor: default; }
+.fo-botao-leve { background: transparent; color: var(--fo-destaque); padding: 9px 18px; min-height: 40px; font-size: 15px; }
+.fo-botao:focus-visible { outline: 2px solid var(--fo-destaque); outline-offset: 3px; }
+
+.fo-turnstile { margin-top: 28px; }
+.fo-turnstile:empty { margin: 0; }
+.fo-acoes { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 28px; }
+.fo-estado { margin: 0; font-size: 13.5px; color: var(--fo-suave); }
+.fo-erro-geral { margin-top: 22px; color: var(--fo-erro); font-size: 14.5px; }
+
+.fo-pedido { border-left: 4px solid var(--fo-painel); background: color-mix(in srgb, var(--odisse-nevoa, #E6E8EB) 55%, transparent); padding: 14px 16px; border-radius: 0 8px 8px 0; margin-bottom: 28px; }
+.fo-pedido p:last-child { margin: 0; }
+.fo-pedido-leve { border-left-color: var(--fo-linha); }
+
+.fo-aviso { padding-top: 8vh; }
+
+[hidden] { display: none !important; }
+
+@media (max-width: 520px) {
+  .fo-corpo { padding-top: 28px; }
+  .fo-botao { width: 100%; }
+  .fo-botao-leve { width: auto; }
+  .fo-base { flex-direction: column; gap: 6px; }
+}
