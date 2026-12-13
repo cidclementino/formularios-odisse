@@ -14,7 +14,7 @@ const API = ['localhost', '127.0.0.1'].includes(location.hostname)
   : 'https://formularios-odisse.reservaprojectbasework.workers.dev';
 const TURNSTILE_SITE = '0x4AAAAAAGrwdp8b3DuI10qS';
 // o logotipo da Marca entra no próprio HTML (não como imagem) para tomar a cor da tinta: escuro no Papel, claro no Azul
-const LOGO = 'https://marca.odisse.com.br/logos/logotipo-odisse.svg';
+const LOGO = 'https://marca.odisse.com.br/logos/odisse-estudio-01.svg';
 let logoSvg = null;
 const carregarLogo = () => (logoSvg ||= fetch(LOGO).then((r) => (r.ok ? r.text() : '')).then((t) => (/^\s*<svg[\s>]/.test(t) ? t.replace(/<script[\s\S]*?<\/script>/gi, '') : '')).catch(() => ''));
 const SO_EXIBICAO = ['secao', 'paragrafo', 'automatico'];
