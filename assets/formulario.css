@@ -2,7 +2,7 @@
    Cores e tipografia vêm da marca (marca.odisse.com.br/v1/marca.css, carregada antes deste arquivo). Aqui não há cor
    nem fonte fixa: cada peça usa um papel do esquema (--fundo, --texto, --acento…) e o esquema, Branco ou Azul, é
    escolhido no editor; o estilo de cada texto é posto pelo formulario.js com data-estilo.
-   Como no odisse.com.br: sem caixas; campos são uma linha; botões retos. */
+   Como no odisse.com.br: sem caixas; campos são uma linha; botões com o boleamento da marca. */
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -105,9 +105,9 @@ textarea:focus { box-shadow: 0 0 0 1px var(--texto); }
 .fo-arquivos progress { width: 120px; accent-color: var(--acento); }
 .fo-tirar { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--texto-secundario); cursor: pointer; padding: 0 4px; }
 
-/* botões: retos, com o contorno de 1 px do odisse.com.br; o principal cheio, na cor de acento */
+/* botões: com o boleamento da marca e o contorno de 1 px do odisse.com.br; o principal cheio, na cor de acento */
 .fo-botao { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 48px; padding: 12px 28px;
-  border: 1px solid var(--acento); border-radius: 0; background: var(--acento); color: var(--sobre-acento); cursor: pointer;
+  border: 1px solid var(--acento); border-radius: var(--odisse-raio-botao); background: var(--acento); color: var(--sobre-acento); cursor: pointer;
   transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
 .fo-botao:hover { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
 .fo-botao:disabled { opacity: .55; cursor: default; }
