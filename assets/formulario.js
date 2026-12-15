@@ -13,10 +13,13 @@ const API = ['localhost', '127.0.0.1'].includes(location.hostname)
   ? (new URLSearchParams(location.search).get('api') || 'http://localhost:8787')
   : 'https://formularios-odisse.reservaprojectbasework.workers.dev';
 const TURNSTILE_SITE = '0x4AAAAAAGrwdp8b3DuI10qS';
-// o logotipo da Marca entra no próprio HTML (não como imagem) para tomar a cor da tinta: escuro no Papel, claro no Azul
-const LOGO = 'https://marca.odisse.com.br/logos/odisse-estudio-01.svg';
+// o logo principal do Estúdio, achado na marca pela atribuição; entra no próprio HTML (não como imagem) para tomar a cor do texto
+const MARCA = 'https://marca.odisse.com.br/';
+const LOGO = 'principal';
 let logoSvg = null;
-const carregarLogo = () => (logoSvg ||= fetch(LOGO).then((r) => (r.ok ? r.text() : '')).then((t) => (/^\s*<svg[\s>]/.test(t) ? t.replace(/<script[\s\S]*?<\/script>/gi, '') : '')).catch(() => ''));
+const carregarLogo = () => (logoSvg ||= fetch(MARCA + 'odisse.json').then((r) => r.json())
+  .then((d) => fetch(MARCA + d.nucleos.find((n) => n.marca_mae).logos.find((l) => l.atribuicao === LOGO).arquivo))
+  .then((r) => (r.ok ? r.text() : '')).then((t) => (/^\s*<svg[\s>]/.test(t) ? t.replace(/<script[\s\S]*?<\/script>/gi, '') : '')).catch(() => ''));
 const SO_EXIBICAO = ['secao', 'paragrafo', 'automatico'];
 
 const raiz = document.getElementById('formulario');
@@ -31,8 +34,13 @@ const origem = params.get('origem') || params.get('utm_source') || null;
 
 // ---------------------------------------------------------------- utilidades
 
+// o estilo de texto da marca (data-estilo) de cada peça; o que não está aqui é Corpo, o estilo da página
+const ESTILOS = { 'fo-botao': 'botao', 'fo-secao__t': 'titulo-secao', 'fo-nota': 'apoio', 'fo-base': 'apoio', 'fo-ajuda': 'apoio', 'fo-erro': 'apoio', 'fo-prazo': 'apoio', 'fo-termo': 'apoio',
+  'fo-estado': 'apoio', 'fo-turnstile__msg': 'apoio', 'fo-tabela__cab': 'apoio', 'fo-celula__rot': 'apoio' };
 const el = (tag, attrs = {}, ...filhos) => {
   const e = document.createElement(tag);
+  const estilo = tag === 'h1' ? 'titulo-pagina' : ESTILOS[(attrs.class || '').split(' ')[0]];
+  if (estilo) e.dataset.estilo = estilo;
   for (const [k, v] of Object.entries(attrs)) {
     if (v === null || v === undefined || v === false) continue;
     if (k === 'class') e.className = v;
@@ -44,9 +52,9 @@ const el = (tag, attrs = {}, ...filhos) => {
   return e;
 };
 // texto com quebras de linha e links simples (sem HTML vindo da API)
-function paragrafos(texto) {
+function paragrafos(texto, estilo) {
   return String(texto || '').split(/\n{2,}/).map((bloco) => {
-    const p = el('p');
+    const p = el('p', { 'data-estilo': estilo });
     bloco.split('\n').forEach((linha, i) => {
       if (i) p.append(el('br'));
       linha.split(/(https?:\/\/[^\s]+)/g).forEach((parte, j) => {
@@ -89,7 +97,8 @@ async function chamar(caminho, { metodo = 'GET', corpo, binario, tipo, aoProgred
 
 let notaTopo = null; // na prévia: uma linha discreta ao lado do logotipo
 function moldura(form, ...conteudo) {
-  document.body.dataset.fundo = form?.fundo === 'azul' ? 'azul' : 'claro';
+  document.body.dataset.esquema = form?.fundo === 'azul' ? 'azul' : 'branco'; // o fundo escolhido no editor
+  document.body.dataset.estilo = 'corpo';
   const logo = el('a', { href: 'https://www.odisse.com.br', class: 'fo-logo', 'aria-label': 'Odisse' }, 'ODISSE');
   carregarLogo().then((svg) => { if (svg) { logo.innerHTML = svg; logo.querySelector('svg')?.setAttribute('aria-hidden', 'true'); } });
   raiz.replaceChildren(
@@ -102,7 +111,7 @@ function moldura(form, ...conteudo) {
 }
 
 function aviso(titulo, texto, form) {
-  moldura(form, el('section', { class: 'fo-aviso' }, el('h1', {}, titulo), ...paragrafos(texto)));
+  moldura(form, el('section', { class: 'fo-aviso' }, el('h1', {}, titulo), ...paragrafos(texto, 'introducao')));
 }
 
 const MOTIVOS = {
@@ -192,7 +201,7 @@ function montarCampos(campos, iniciais = {}, ctx) {
     const t = c.tipo;
 
     if (t === 'secao') {
-      bloco = el('div', { class: 'fo-secao' }, el('h2', {}, c.rotulo), ajuda);
+      bloco = el('div', { class: 'fo-secao' }, el('h2', { class: 'fo-secao__t' }, c.rotulo), ajuda);
     } else if (t === 'paragrafo') {
       bloco = el('div', { class: 'fo-paragrafo' }, ...paragrafos(c.texto));
     } else if (t === 'automatico') {
@@ -311,7 +320,7 @@ function montarCampos(campos, iniciais = {}, ctx) {
       const estado = { tracos: 0, enviado: /^arq_/.test(ini?.arquivo || '') ? ini.arquivo : null, mudou: false };
       if (ini?.nome) nome.value = ini.nome;
       const g = tela.getContext('2d');
-      const tinta = () => getComputedStyle(document.body).getPropertyValue('--tinta').trim() || '#202020';
+      const tinta = () => getComputedStyle(document.body).color;
       let desenhando = false;
       const ponto = (ev) => { const r = tela.getBoundingClientRect(); return [(ev.clientX - r.left) * (tela.width / r.width), (ev.clientY - r.top) * (tela.height / r.height)]; };
       tela.addEventListener('pointerdown', (ev) => { desenhando = true; tela.setPointerCapture(ev.pointerId); g.beginPath(); g.moveTo(...ponto(ev)); g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = tinta(); });
@@ -323,12 +332,12 @@ function montarCampos(campos, iniciais = {}, ctx) {
       const ja = estado.enviado ? el('p', { class: 'fo-ajuda' }, 'Assinatura já enviada. Para trocar, assine de novo no quadro.') : null;
       preparos.push(async () => {
         if (!estado.mudou || !estado.tracos) return;
-        // o PNG vai com fundo transparente e o traço sempre escuro (no fundo Azul, a tela mostra o traço claro)
+        // o PNG vai com fundo transparente e o traço sempre escuro (no esquema Azul, a tela mostra o traço claro)
         const copia = Object.assign(document.createElement('canvas'), { width: tela.width, height: tela.height });
         const gc = copia.getContext('2d');
         gc.drawImage(tela, 0, 0);
         gc.globalCompositeOperation = 'source-in';
-        gc.fillStyle = '#202020';
+        gc.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--odisse-preto').trim() || 'black';
         gc.fillRect(0, 0, copia.width, copia.height);
         const blob = await new Promise((ok) => copia.toBlob(ok, 'image/png'));
         const r = await ctx.enviarArquivo(c.id, new File([blob], 'assinatura.png', { type: 'image/png' }));
@@ -428,7 +437,7 @@ function carregarTurnstile(alvo) {
   return new Promise((ok) => {
     const desenhar = () => {
       turnstileId = window.turnstile.render(alvo, {
-        sitekey: TURNSTILE_SITE, language: 'pt-br', theme: document.body.dataset.fundo === 'azul' ? 'dark' : 'light', appearance: 'interaction-only',
+        sitekey: TURNSTILE_SITE, language: 'pt-br', theme: document.body.dataset.esquema === 'azul' ? 'dark' : 'light', appearance: 'interaction-only',
         callback: (t) => { turnstileToken = t; alvo.querySelector('.fo-turnstile__msg')?.remove(); },
         'expired-callback': () => { turnstileToken = null; },
         'error-callback': () => { turnstileToken = null; },
@@ -607,7 +616,7 @@ async function publico() {
   } }, campos.no, caixaTs, erroGeral, el('div', { class: 'fo-acoes' }, enviar));
 
   moldura(form,
-    el('section', { class: 'fo-abertura' }, el('h1', {}, form.titulo), ...paragrafos(form.descricao),
+    el('section', { class: 'fo-abertura' }, el('h1', {}, form.titulo), ...paragrafos(form.descricao, 'introducao'),
       form.fecha_em ? el('p', { class: 'fo-prazo' }, `Recebe respostas até ${new Date(form.fecha_em).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}.`) : null),
     f);
   carregarTurnstile(caixaTs);
@@ -679,7 +688,7 @@ async function cliente() {
     el('section', { class: 'fo-abertura' },
       el('h1', {}, form.titulo),
       nome ? el('p', { class: 'fo-ola' }, `Olá, ${nome}.`) : null,
-      ...paragrafos(form.descricao),
+      ...paragrafos(form.descricao, 'introducao'),
       el('p', { class: 'fo-prazo' }, 'O que você preencher fica salvo neste link. Pode voltar quando quiser.')),
     resp?.estado === 'reaberta' && resp.pedido_ajuste
       ? el('div', { class: 'fo-pedido' }, el('strong', {}, 'O Odisse pediu um ajuste'), ...paragrafos(resp.pedido_ajuste)) : null,
@@ -723,7 +732,7 @@ async function previa() {
     window.scrollTo({ top: 0 });
   } }, campos.no, el('div', { class: 'fo-acoes' }, enviar));
   moldura(form,
-    el('section', { class: 'fo-abertura' }, el('h1', {}, form.titulo), ...paragrafos(form.descricao),
+    el('section', { class: 'fo-abertura' }, el('h1', {}, form.titulo), ...paragrafos(form.descricao, 'introducao'),
       form.fecha_em ? el('p', { class: 'fo-prazo' }, `Recebe respostas até ${new Date(form.fecha_em).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}.`) : null),
     f);
 }

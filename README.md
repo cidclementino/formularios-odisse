@@ -32,8 +32,8 @@ gtag e manda `formulario_iniciado`, `formulario_etapa` (`step_id` = a pergunta, 
 
 - `assets/formulario.js` e `assets/formulario.css`: a página. Os formatos (CPF, CNPJ, CEP, telefone, número, moeda, data,
   nome próprio) vêm de `universo.odisse.com.br/worker/dados/formatos.js`, o mesmo código que o servidor usa para conferir.
-- Desenho das publicações: Coda nos títulos e Public Sans no resto (`assets/fonts/`, `assets/fontes.css`); fundo Papel ou
-  Azul, escolhido no editor; logotipo da Marca na cor do texto.
+- Desenho das publicações: as cores, as fontes e os estilos de texto vêm da Marca (`v1/marca.css`), no esquema Branco ou
+  Azul, escolhido no editor; o logo é o principal do Estúdio, achado pela atribuição.
 - `worker/`: Worker `formularios-odisse`. Confere o Turnstile nas respostas novas e repassa ao hub pelo ponto de
   entrada `Formularios` (service binding). Publicado pelo workflow "Publicar API" a cada mudança em `worker/`.
 - Turnstile: widget `formularios-odisse` (hostnames `f.odisse.com.br` e `localhost`); a site key pública está no

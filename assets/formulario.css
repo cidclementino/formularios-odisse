@@ -1,108 +1,87 @@
 /* Formulários do Odisse (f.odisse.com.br).
-   Desenho das publicações (marketing v2): Coda 800 em caixa alta no título, Public Sans no resto;
-   fundo Papel (#FBF8F1, tinta #202020) ou Azul (#1F4A73, tinta #FBF8F1), escolhido no editor.
-   Como no odisse.com.br: nada de caixas; campos são uma linha; seções com o tracinho à esquerda. */
-
-@import url('fontes.css');
+   Cores e tipografia vêm da marca (marca.odisse.com.br/v1/marca.css, carregada antes deste arquivo). Aqui não há cor
+   nem fonte fixa: cada peça usa um papel do esquema (--fundo, --texto, --acento…) e o esquema, Branco ou Azul, é
+   escolhido no editor; o estilo de cada texto é posto pelo formulario.js com data-estilo.
+   Como no odisse.com.br: sem caixas; campos são uma linha; botões retos. */
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body {
-  --fundo: #FBF8F1;
-  --tinta: #202020;
-  --acao: #1F4A73;
-  --sobre-acao: #FBF8F1;
-  --suave: rgba(32, 32, 32, .62);
-  --linha: rgba(32, 32, 32, .28);
-  --erro: #A3402B;
-  margin: 0;
-  background: var(--fundo);
-  color: var(--tinta);
-  font-family: 'Public Sans', 'Helvetica Neue', Arial, sans-serif;
-  font-size: 16px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-body[data-fundo="azul"] {
-  --fundo: #1F4A73;
-  --tinta: #FBF8F1;
-  --acao: #FBF8F1;
-  --sobre-acao: #1F4A73;
-  --suave: rgba(251, 248, 241, .72);
-  --linha: rgba(251, 248, 241, .4);
-  --erro: #F5B8A6;
-}
+body { margin: 0; background: var(--fundo); color: var(--texto); -webkit-font-smoothing: antialiased; --erro: var(--odisse-marrom); }
+body[data-esquema="azul"] { --erro: var(--odisse-amarelo); }
+button, input, textarea { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+/* o menor tamanho do Título de seção, como no odisse.com.br */
+[data-estilo="titulo-secao"] { font-size: 1.375rem; }
 
 #formulario { min-height: 100vh; display: flex; flex-direction: column; }
 .fo-topo, .fo-corpo, .fo-base { width: 100%; max-width: 640px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
 .fo-topo { padding-top: 30px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-.fo-nota { font-size: 13px; color: var(--suave); }
-.fo-logo { display: inline-block; color: var(--tinta); line-height: 0; }
+.fo-nota { color: var(--texto-secundario); }
+.fo-logo { display: inline-block; color: var(--texto); line-height: 0; }
 .fo-logo svg { height: 20px; width: auto; }
 .fo-corpo { flex: 1; padding-top: 72px; padding-bottom: 72px; }
-.fo-base { display: flex; justify-content: space-between; gap: 16px; padding-top: 22px; padding-bottom: 30px; font-size: 13px; color: var(--suave); }
+.fo-base { display: flex; justify-content: space-between; gap: 16px; padding-top: 22px; padding-bottom: 30px; color: var(--texto-secundario); }
 .fo-base a { color: inherit; }
 
 a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-a:hover { opacity: .75; }
+a:hover { text-decoration-color: var(--acento); text-decoration-thickness: 2px; }
 p { margin: 0 0 12px; }
 
 /* abertura */
-h1 { font-family: 'Coda', 'Arial Black', sans-serif; font-weight: 800; text-transform: uppercase; font-size: clamp(30px, 6.4vw, 44px);
-  line-height: 1.08; letter-spacing: 0; margin: 0 0 20px; }
+h1 { margin: 0 0 20px; overflow-wrap: break-word; text-wrap: balance; }
 .fo-abertura { margin-bottom: 56px; }
-.fo-abertura p { font-size: 17px; line-height: 1.6; max-width: 34em; }
-.fo-ola { font-weight: 700; }
-.fo-prazo { font-size: 14px !important; color: var(--suave); }
+.fo-abertura p { max-width: 34em; }
+.fo-ola { font-weight: 700 !important; }
+.fo-prazo { color: var(--texto-secundario); }
 
 /* perguntas */
 .fo-campos { display: flex; flex-direction: column; gap: 34px; }
-.fo-secao { position: relative; margin-top: 18px; }
-.fo-secao h2 { font: 700 13px/1.4 'Public Sans', sans-serif; text-transform: uppercase; letter-spacing: .08em; margin: 0; }
-.fo-secao::before { content: ''; position: absolute; left: -24px; top: 9px; width: 14px; height: 2px; background: var(--tinta); }
+.fo-secao { margin-top: 26px; }
+.fo-secao h2 { margin: 0; }
 .fo-secao .fo-ajuda { margin-top: 6px; }
-.fo-paragrafo { font-size: 15px; color: var(--suave); }
+.fo-paragrafo { color: var(--texto-secundario); }
 .fo-campo { display: flex; flex-direction: column; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
-.fo-rotulo { font-weight: 700; font-size: 16px; line-height: 1.4; padding: 0; }
-.fo-obrig { color: var(--suave); font-weight: 400; }
-.fo-ajuda { font-size: 14px; color: var(--suave); margin: -4px 0 0; }
-.fo-erro { font-size: 14px; color: var(--erro); margin: 0; }
+.fo-rotulo { font-weight: 700; padding: 0; }
+.fo-obrig { color: var(--texto-secundario); font-weight: 400; }
+.fo-ajuda { color: var(--texto-secundario); margin: -4px 0 0; }
+legend + .fo-ajuda { margin: 4px 0 8px; }
+.fo-erro { color: var(--erro); margin: 0; }
+.fo-erro, .fo-erro-geral { font-weight: 700 !important; }
 .fo-erro:empty { display: none; }
 
 /* campo = uma linha */
 input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="number"], input[type="url"], textarea {
-  width: 100%; font: inherit; font-size: 16px; color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--linha);
+  width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--contorno);
   border-radius: 0; padding: 8px 0 9px; outline: none; transition: border-color .15s; color-scheme: light;
 }
-body[data-fundo="azul"] input, body[data-fundo="azul"] textarea { color-scheme: dark; }
-textarea { resize: vertical; min-height: 112px; border: 1px solid var(--linha); padding: 10px 12px; line-height: 1.55; }
-input:focus, textarea:focus { border-color: var(--tinta); box-shadow: 0 1px 0 0 var(--tinta); }
-textarea:focus { box-shadow: 0 0 0 1px var(--tinta); }
-::placeholder { color: var(--suave); opacity: .7; }
+body[data-esquema="azul"] input, body[data-esquema="azul"] textarea { color-scheme: dark; }
+textarea { resize: vertical; min-height: 112px; border: 1px solid var(--contorno); padding: 10px 12px; }
+input:focus, textarea:focus { border-color: var(--texto); box-shadow: 0 1px 0 0 var(--texto); }
+textarea:focus { box-shadow: 0 0 0 1px var(--texto); }
+::placeholder { color: var(--texto-secundario); opacity: 1; }
 
 /* opções: quadrados ao lado do texto */
 .fo-opcoes { display: flex; flex-direction: column; gap: 2px; }
-.fo-opcao { display: flex; align-items: flex-start; gap: 12px; padding: 7px 0; cursor: pointer; font-size: 16px; line-height: 1.4; }
-.fo-opcao input { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 1px 0 0; border: 1.5px solid var(--tinta);
+.fo-opcao { display: flex; align-items: flex-start; gap: 12px; padding: 7px 0; cursor: pointer; }
+.fo-opcao input { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 3px 0 0; border: 1.5px solid var(--texto);
   border-radius: 2px; background: transparent; display: grid; place-content: center; cursor: pointer; }
-.fo-opcao input::before { content: ''; width: 10px; height: 10px; background: var(--tinta); transform: scale(0); transition: transform .1s; }
+.fo-opcao input::before { content: ''; width: 10px; height: 10px; background: var(--acento); transform: scale(0); transition: transform .1s; }
 .fo-opcao input:checked::before { transform: scale(1); }
-.fo-opcao input:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
-.fo-termo { font-size: 14px; color: var(--suave); line-height: 1.55; }
+.fo-opcao input:focus-visible { outline: 2px solid var(--texto); outline-offset: 3px; }
+.fo-termo { color: var(--texto-secundario); }
 .fo-termo p:last-child { margin: 0; }
 
 /* número com unidade e moeda: o R$ antes, a unidade depois, na mesma linha */
-.fo-unidade { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--linha); }
-.fo-unidade:focus-within { border-color: var(--tinta); box-shadow: 0 1px 0 0 var(--tinta); }
+.fo-unidade { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--contorno); }
+.fo-unidade:focus-within { border-color: var(--texto); box-shadow: 0 1px 0 0 var(--texto); }
 .fo-unidade input { border: 0 !important; box-shadow: none !important; flex: 1; min-width: 0; }
-.fo-unidade span { color: var(--suave); font-size: 15px; white-space: nowrap; }
+.fo-unidade span { color: var(--texto-secundario); white-space: nowrap; }
 
 /* dado que o estúdio já sabe (projeto, cliente, data): só leitura */
-.fo-automatico .fo-valor { margin: 0; padding: 8px 0 9px; border-bottom: 1px solid var(--linha); }
+.fo-automatico .fo-valor { margin: 0; padding: 8px 0 9px; border-bottom: 1px solid var(--contorno); }
 
 /* tabela e pessoas: uma linha por item, colunas do mesmo tamanho; no celular, cada célula com o nome da coluna */
 .fo-tabela__cab, .fo-tabela__linha { display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)) 28px; gap: 0 16px; align-items: end; }
-.fo-tabela__cab span { font-size: 13px; color: var(--suave); padding-bottom: 2px; }
+.fo-tabela__cab span { color: var(--texto-secundario); padding-bottom: 2px; }
 .fo-tabela__corpo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
 .fo-celula__rot { display: none; }
 .fo-tabela__linha .fo-tirar { padding-bottom: 10px; }
@@ -111,40 +90,40 @@ textarea:focus { box-shadow: 0 0 0 1px var(--tinta); }
 .fo-celula__fixo { display: block; padding: 8px 0 9px; border-bottom: 1px solid transparent; }
 
 /* assinatura: quadro com a linha de base, como num papel */
-.fo-assinatura__quadro { position: relative; border: 1px solid var(--linha); border-radius: 4px; touch-action: none; }
+.fo-assinatura__quadro { position: relative; border: 1px solid var(--contorno); touch-action: none; }
 .fo-assinatura__tela { display: block; width: 100%; height: auto; aspect-ratio: 10 / 3; cursor: crosshair; touch-action: none; }
-.fo-assinatura__linha { position: absolute; left: 6%; right: 6%; bottom: 24%; border-top: 1px solid var(--linha); pointer-events: none; }
+.fo-assinatura__linha { position: absolute; left: 6%; right: 6%; bottom: 24%; border-top: 1px solid var(--contorno); pointer-events: none; }
 .fo-assinatura__pe { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .fo-assinatura__pe .fo-botao-leve { margin-left: auto; }
-.fo-turnstile__msg { font-size: 14px; color: var(--suave); margin: 0 0 10px; }
+.fo-turnstile__msg { color: var(--texto-secundario); margin: 0 0 10px; }
 
 /* arquivos */
 .fo-arquivo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .fo-arquivos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.fo-arquivos li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--linha); font-size: 15px; }
+.fo-arquivos li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--contorno); }
 .fo-arquivos li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fo-arquivos progress { width: 120px; accent-color: var(--tinta); }
-.fo-tirar { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--suave); cursor: pointer; padding: 0 4px; }
+.fo-arquivos progress { width: 120px; accent-color: var(--acento); }
+.fo-tirar { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--texto-secundario); cursor: pointer; padding: 0 4px; }
 
-/* botões */
-.fo-botao { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; font: 700 14px 'Public Sans', sans-serif;
-  text-transform: uppercase; letter-spacing: .05em; border: 1px solid var(--acao); background: var(--acao); color: var(--sobre-acao);
-  border-radius: 999px; padding: 13px 32px; min-height: 48px; cursor: pointer; transition: opacity .15s; }
-.fo-botao:hover { opacity: .88; }
+/* botões: retos, com o contorno de 1 px do odisse.com.br; o principal cheio, na cor de acento */
+.fo-botao { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 48px; padding: 12px 28px;
+  border: 1px solid var(--acento); border-radius: 0; background: var(--acento); color: var(--sobre-acento); cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+.fo-botao:hover { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
 .fo-botao:disabled { opacity: .55; cursor: default; }
-.fo-botao:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
-.fo-botao-leve { background: transparent; color: var(--tinta); border-color: var(--linha); padding: 9px 20px; min-height: 40px; font-size: 12.5px; }
-.fo-botao-leve:hover { border-color: var(--tinta); opacity: 1; }
+.fo-botao:focus-visible { outline: 2px solid var(--texto); outline-offset: 3px; }
+.fo-botao-leve { min-height: 44px; padding: 10px 18px; background: transparent; color: var(--texto); border-color: var(--contorno); }
+.fo-botao-leve:hover { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); }
 
 .fo-turnstile { margin-top: 34px; }
 .fo-turnstile:empty { margin: 0; }
 .fo-acoes { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 40px; }
-.fo-estado { margin: 0; font-size: 14px; color: var(--suave); }
-.fo-erro-geral { margin-top: 26px; color: var(--erro); font-size: 15px; }
+.fo-estado { margin: 0; color: var(--texto-secundario); }
+.fo-erro-geral { margin-top: 26px; color: var(--erro); }
 
 /* recado do estúdio no link do cliente: texto, sem caixa */
-.fo-pedido { padding: 16px 0; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); margin-bottom: 40px; }
-.fo-pedido strong { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+.fo-pedido { padding: 16px 0; border-top: 1px solid var(--contorno); border-bottom: 1px solid var(--contorno); margin-bottom: 40px; }
+.fo-pedido strong { display: block; margin-bottom: 6px; }
 .fo-pedido p:last-child { margin: 0; }
 .fo-pedido-leve strong { display: none; }
 
@@ -154,16 +133,15 @@ textarea:focus { box-shadow: 0 0 0 1px var(--tinta); }
 
 @media (max-width: 560px) {
   .fo-tabela__cab { display: none; }
-  .fo-tabela__linha { grid-template-columns: minmax(0, 1fr) 28px; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+  .fo-tabela__linha { grid-template-columns: minmax(0, 1fr) 28px; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--contorno); }
   .fo-tabela__linha .fo-celula { grid-column: 1; }
   .fo-tabela__linha .fo-tirar { grid-column: 2; grid-row: 1; align-self: start; }
-  .fo-celula__rot { display: block; font-size: 13px; color: var(--suave); margin-top: 6px; }
+  .fo-celula__rot { display: block; color: var(--texto-secundario); margin-top: 6px; }
   /* linha pronta no celular: o nome vira o título da linha */
   .fo-celula--fixa .fo-celula__rot { display: none; }
   .fo-celula--fixa .fo-celula__fixo { font-weight: 700; padding: 4px 0 0; }
   .fo-topo, .fo-corpo, .fo-base { padding-left: 22px; padding-right: 22px; }
   .fo-corpo { padding-top: 48px; }
-  .fo-secao::before { left: -16px; width: 10px; }
   .fo-botao { width: 100%; }
   .fo-botao-leve { width: auto; }
   .fo-base { flex-direction: column; gap: 6px; }
