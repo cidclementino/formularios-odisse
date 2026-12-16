@@ -30,6 +30,8 @@ gtag e manda `formulario_iniciado`, `formulario_etapa` (`step_id` = a pergunta, 
 
 ## Peças
 
+- `assets/campos.js`: o desenho e a conferência das perguntas. O Universo importa este mesmo arquivo para os formulários do
+  estúdio (Documentos › Novo formulário): mudou aqui, muda lá.
 - `assets/formulario.js` e `assets/formulario.css`: a página. Os formatos (CPF, CNPJ, CEP, telefone, número, moeda, data,
   nome próprio) vêm de `universo.odisse.com.br/worker/dados/formatos.js`, o mesmo código que o servidor usa para conferir.
 - Desenho das publicações: as cores, as fontes e os estilos de texto vêm da Marca (`v1/marca.css`), no esquema Branco ou

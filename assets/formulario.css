@@ -6,8 +6,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--fundo); color: var(--texto); -webkit-font-smoothing: antialiased; --erro: var(--odisse-marrom); }
-body[data-esquema="azul"] { --erro: var(--odisse-amarelo); }
+body { margin: 0; }
+/* fo-tela: a folha do preenchimento, no Universo (Documentos), que usa este mesmo arquivo dentro de um shadow root */
+body, .fo-tela { background: var(--fundo); color: var(--texto); -webkit-font-smoothing: antialiased; --erro: var(--odisse-marrom); }
+:is(body, .fo-tela)[data-esquema="azul"] { --erro: var(--odisse-amarelo); }
 button, input, textarea { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
 /* o menor tamanho do Título de seção, como no odisse.com.br */
 [data-estilo="titulo-secao"] { font-size: 1.375rem; }
@@ -35,7 +37,9 @@ h1 { margin: 0 0 20px; overflow-wrap: break-word; text-wrap: balance; }
 
 /* perguntas */
 .fo-campos { display: flex; flex-direction: column; gap: 34px; }
-.fo-secao { margin-top: 26px; }
+/* seção: só o título. O espaço antes dela é bem maior que entre as perguntas, e o título fica junto das suas */
+.fo-secao { margin-top: 44px; margin-bottom: -8px; }
+.fo-secao:first-child { margin-top: 0; }
 .fo-secao h2 { margin: 0; }
 .fo-secao .fo-ajuda { margin-top: 6px; }
 .fo-paragrafo { color: var(--texto-secundario); }
@@ -53,7 +57,7 @@ input[type="text"], input[type="email"], input[type="tel"], input[type="date"], 
   width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--contorno);
   border-radius: 0; padding: 8px 0 9px; outline: none; transition: border-color .15s; color-scheme: light;
 }
-body[data-esquema="azul"] input, body[data-esquema="azul"] textarea { color-scheme: dark; }
+body[data-esquema="azul"] input, body[data-esquema="azul"] textarea, .fo-tela[data-esquema="azul"] input, .fo-tela[data-esquema="azul"] textarea { color-scheme: dark; }
 textarea { resize: vertical; min-height: 112px; border: 1px solid var(--contorno); padding: 10px 12px; }
 input:focus, textarea:focus { border-color: var(--texto); box-shadow: 0 1px 0 0 var(--texto); }
 textarea:focus { box-shadow: 0 0 0 1px var(--texto); }
