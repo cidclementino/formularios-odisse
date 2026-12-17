@@ -4,12 +4,14 @@
 // O CSS é o formulario.css. No Universo, os dois vivem num shadow root, com a classe fo-tela no lugar do body.
 
 import * as FMT from 'https://universo.odisse.com.br/worker/dados/formatos.js';
+import { montarPercepcao, ePercepcao, faltaNaResposta } from './percepcao.js';
 
 export const SO_EXIBICAO = ['secao', 'paragrafo', 'automatico'];
 
 // o estilo de texto da marca (data-estilo) de cada peça; o que não está aqui é Corpo, o estilo da página
 const ESTILOS = { 'fo-botao': 'botao', 'fo-secao__t': 'titulo-secao', 'fo-nota': 'apoio', 'fo-base': 'apoio', 'fo-ajuda': 'apoio', 'fo-erro': 'apoio', 'fo-prazo': 'apoio', 'fo-termo': 'apoio',
-  'fo-estado': 'apoio', 'fo-turnstile__msg': 'apoio', 'fo-tabela__cab': 'apoio', 'fo-celula__rot': 'apoio' };
+  'fo-estado': 'apoio', 'fo-turnstile__msg': 'apoio', 'fo-tabela__cab': 'apoio', 'fo-celula__rot': 'apoio',
+  'fp-aviso': 'apoio', 'fp-legenda': 'apoio', 'fp-passos__n': 'apoio' };
 export const el = (tag, attrs = {}, ...filhos) => {
   const e = document.createElement(tag);
   const estilo = tag === 'h1' ? 'titulo-pagina' : ESTILOS[(attrs.class || '').split(' ')[0]];
@@ -228,6 +230,10 @@ export function montarCampos(campos, iniciais = {}, ctx) {
       leitores[c.id] = () => linhas.map((l) => Object.fromEntries(l.celulas.map(({ k, s }) => [k.id, s.ler()])))
         .filter((l, i) => Object.entries(l).some(([kid, x]) => x && !(linhas[i].pronta !== null && kid === k0.id)));
       bloco = el('div', { class: 'fo-campo fo-tabela' }, el('span', { class: 'fo-rotulo' }, c.rotulo, obrigMarca(c)), ajuda, cab, corpo, botaoMais, erro);
+    } else if (ePercepcao(t)) {
+      const p = montarPercepcao(c, ini, { el, id, mudou: () => { erro.textContent = ''; ctx.mudou(); }, imagem: ctx.imagem });
+      leitores[c.id] = p.ler;
+      bloco = el('div', { class: 'fo-campo fo-percepcao', role: 'group', 'aria-labelledby': `${id}-rotulo` }, el('span', { class: 'fo-rotulo', id: `${id}-rotulo` }, c.rotulo, obrigMarca(c)), ajuda, p.no, erro);
     } else if (t === 'assinatura') {
       // assina com o dedo ou o mouse; o desenho sobe como PNG na hora de enviar
       const tela = el('canvas', { class: 'fo-assinatura__tela', width: 1200, height: 360, 'aria-label': 'Quadro para assinar', role: 'img' });
@@ -293,7 +299,7 @@ export function montarCampos(campos, iniciais = {}, ctx) {
       if (mostra && leitores[c.id]) v[c.id] = leitores[c.id]();
     }
   };
-  const vazio = (x) => x === undefined || x === null || x === '' || x === false || (Array.isArray(x) && !x.length) || (typeof x === 'object' && !Array.isArray(x) && !x.nome && !x.arquivo);
+  const vazio = (x) => x === undefined || x === null || x === '' || x === false || (Array.isArray(x) && !x.length) || (typeof x === 'object' && ('nome' in x || 'arquivo' in x) && !x.nome && !x.arquivo);
   // confere antes de mandar: obrigatórios e formatos (a mesma regra do servidor)
   const conferir = () => {
     const v = valores();
@@ -303,7 +309,8 @@ export function montarCampos(campos, iniciais = {}, ctx) {
       erro.textContent = '';
       const x = v[c.id];
       let msg = '';
-      if (vazio(x)) { if (c.obrig) msg = c.tipo === 'consentimento' ? 'É preciso aceitar para enviar.' : 'Obrigatório.'; }
+      if (ePercepcao(c.tipo)) { const f = faltaNaResposta(c, vazio(x) ? null : x); if (f) msg = f.replace(/^./, (y) => y.toUpperCase()) + '.'; }
+      else if (vazio(x)) { if (c.obrig) msg = c.tipo === 'consentimento' ? 'É preciso aceitar para enviar.' : 'Obrigatório.'; }
       else if (LEITOR[c.tipo]) { try { LEITOR[c.tipo](x, c); } catch (e) { msg = e.message.replace(/^./, (y) => y.toUpperCase()) + '.'; } }
       else if (c.tipo === 'assinatura' && !(x.nome && x.arquivo)) msg = x.arquivo ? 'Escreva o nome de quem assina.' : 'Assine no quadro.';
       else if (c.tipo === 'tabela' || c.tipo === 'pessoas') {
@@ -327,7 +334,7 @@ export function montarCampos(campos, iniciais = {}, ctx) {
       }
       if (msg) { erro.textContent = msg; primeiro ||= bloco; }
     }
-    if (primeiro) { primeiro.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); primeiro.querySelector('input, textarea')?.focus({ preventScroll: true }); }
+    if (primeiro) { primeiro.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); primeiro.querySelector('input, textarea, button')?.focus({ preventScroll: true }); }
     return !primeiro;
   };
   const prepararEnvio = async () => { for (const p of preparos) await p(); };

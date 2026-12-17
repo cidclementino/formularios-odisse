@@ -60,6 +60,9 @@ async function chamar(caminho, { metodo = 'GET', corpo, binario, tipo, aoProgred
   return j;
 }
 
+// as imagens das perguntas de percepção: o servidor só entrega as que este formulário usa
+const imagemDe = (base) => (arq, v) => `${base}/imagem/${arq}?variante=${v}`;
+
 // ---------------------------------------------------------------- moldura
 
 let notaTopo = null; // na prévia: uma linha discreta ao lado do logotipo
@@ -231,6 +234,7 @@ async function publico() {
   }
   const ctx = {
     automaticos: d.automaticos || {},
+    imagem: imagemDe(`${API}/f/${encodeURIComponent(slug)}`),
     mudou: () => {
       campos.aplicarCondicoes();
       if (salvaAosPoucos) { clearTimeout(salvarDepois); salvarDepois = setTimeout(salvarAgora, 2500); }
@@ -317,6 +321,7 @@ async function cliente() {
   };
   const ctx = {
     automaticos: d.automaticos || {},
+    imagem: imagemDe(`${API}/r/${token}`),
     arquivosIniciais: resp?.arquivos || [],
     mudou: () => { campos.aplicarCondicoes(); salvar(); },
     enviarArquivo: (campo, f, aoProgredir) => chamar(`/r/${token}/arquivos/${campo}?nome=${encodeURIComponent(f.name)}`,
@@ -382,6 +387,7 @@ async function previa() {
   let n = 0;
   const ctx = {
     automaticos: d.automaticos || {},
+    imagem: imagemDe(`${API}/p/${tokenPrevia}`),
     mudou: () => campos.aplicarCondicoes(),
     enviarArquivo: async (_campo, f, aoProgredir) => { aoProgredir?.(1); return { arquivo: { id: `previa-${++n}`, nome: f.name, tamanho: f.size } }; },
   };

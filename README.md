@@ -16,6 +16,12 @@ respostas. Regras e estrutura de dados: `universo-odisse/dados/DECISOES.md › F
 | `/previa/#<token>` | Prévia do rascunho, aberta pelo “Ver prévia” do editor. Link de 1 h; Enviar só confere e mostra o fim, sem gravar. |
 | `?origem=…` | Registrada na resposta (ex.: `f.odisse.com.br/candidatura/?origem=contato`). `utm_source` também vale. |
 
+## Perguntas
+
+`assets/campos.js` desenha as perguntas; `assets/percepcao.js`, as de percepção (nuvens, régua, fichas, linha do dia…). Os dois também servem ao
+preenchimento do estúdio, em Universo › Documentos. Formatos e regras vêm de `universo.odisse.com.br/worker/dados/formatos.js` e `percepcao.js`: mudou
+lá, muda aqui. Por isso o Universo se publica antes deste repositório. As imagens passam pelo Worker (`…/imagem/:arq`).
+
 ## Respostas incompletas
 
 Se o formulário tiver "Registrar respostas incompletas" ligado (Universo › Configurações), a página cria o rascunho na

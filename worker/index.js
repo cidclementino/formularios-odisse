@@ -9,6 +9,7 @@
 //   PUT  /f/:slug/respostas/:rsp/arquivos/:campo?chave=&nome=        (corpo binário)
 //   POST /f/:slug/respostas/:rsp/enviar { chave, dados, origem? }
 //   GET  /r/:token | POST /r/:token { dados, enviar? } | PUT /r/:token/arquivos/:campo?nome=
+//   GET  /(f/:slug|r/:token|p/:token)/imagem/:arq?variante=s|m    -> imagem de uma pergunta (só as que o formulário usa)
 //   GET  /p/:token                                    -> prévia do rascunho (só leitura; link de 1 h criado no Universo)
 //
 // Secrets (pelo GitHub Actions): TURNSTILE_SECRET.
@@ -52,14 +53,15 @@ export default {
     const partes = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
     const [tipo, chave, ...resto] = partes;
     if (!['f', 'r', 'p'].includes(tipo) || !chave) return json({ erro: 'rota não encontrada' }, 404);
-    if (tipo === 'p' && (request.method !== 'GET' || resto.length)) return json({ erro: 'a prévia não recebe respostas' }, 405);
+    const imagem = request.method === 'GET' && resto.length === 2 && resto[0] === 'imagem';
+    if (tipo === 'p' && (request.method !== 'GET' || (resto.length && !imagem))) return json({ erro: 'a prévia não recebe respostas' }, 405);
     if (!['GET', 'POST', 'PUT'].includes(request.method)) return json({ erro: 'método não aceito' }, 405);
     if (!env.UNIVERSO) return json({ erro: 'ligação com o Universo não configurada' }, 503);
 
     // caminho no hub
     const base = `formularios/${{ f: 'publico', r: 'link', p: 'previa' }[tipo]}/${encodeURIComponent(chave)}`;
     const destino = new URL(`https://universo/api/v1/${base}${resto.length ? '/' + resto.map(encodeURIComponent).join('/') : ''}`);
-    for (const k of ['chave', 'nome']) if (url.searchParams.has(k)) destino.searchParams.set(k, url.searchParams.get(k));
+    for (const k of ['chave', 'nome', 'variante']) if (url.searchParams.has(k)) destino.searchParams.set(k, url.searchParams.get(k));
 
     const init = { method: request.method, headers: {} };
     if (request.method === 'POST') {
@@ -85,7 +87,7 @@ export default {
     const r = await env.UNIVERSO.fetch(new Request(destino, init));
     return new Response(r.body, {
       status: r.status,
-      headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS },
+      headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/json; charset=utf-8', 'Cache-Control': (imagem && r.ok && r.headers.get('Cache-Control')) || 'no-store', ...CORS },
     });
   },
 };
